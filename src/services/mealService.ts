@@ -16,6 +16,25 @@ import type {
   GeneratedNutritionReportDetail,
 } from '../types';
 
+interface ManualTextMealRequest {
+  text: string;
+  language?: string;
+  client_timestamp?: string;
+  client_timezone?: string;
+}
+
+function getLocalClientTimestamp(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
 /**
  * Voice upload API response structure
  * The API returns the meal nested inside a wrapper object
@@ -71,7 +90,7 @@ export class MealService {
     const formData = createFormData({ audio: audioFile });
     
     // Add client timestamp and timezone for accurate time detection
-    const clientTimestamp = new Date().toISOString().slice(0, 19); // "2026-01-24T14:30:00"
+    const clientTimestamp = getLocalClientTimestamp();
     const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone; // "Europe/Kyiv"
     
     formData.append('client_timestamp', clientTimestamp);
@@ -94,6 +113,28 @@ export class MealService {
       throw new Error('Invalid response: meal data not found');
     }
     
+    return meal;
+  }
+
+  /**
+   * Submit text meal description for analysis
+   * @param payload - Text meal request data
+   * @returns Promise with created meal data
+   */
+  static async submitTextMeal(payload: ManualTextMealRequest): Promise<Meal> {
+    const response = await apiClient.post<VoiceUploadResponse>('/food/voice-inputs/text/', payload, {
+      timeout: 60000,
+    });
+
+    logger.debug('Text meal raw response:', response.data);
+
+    const meal = response.data.meal;
+
+    if (!meal) {
+      logger.error('No meal object in text meal response', response.data);
+      throw new Error('Invalid response: meal data not found');
+    }
+
     return meal;
   }
 

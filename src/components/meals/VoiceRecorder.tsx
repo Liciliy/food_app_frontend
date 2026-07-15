@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Mic, Square, RotateCcw, Loader2, CheckCircle, Upload, Undo2 } from 'lucide-react';
+import { Mic, Square, RotateCcw, Loader2, CheckCircle, Upload, Undo2, Keyboard, SendHorizonal } from 'lucide-react';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useMealStore } from '../../stores/mealStore';
 import { Button } from '../common/Button';
@@ -29,7 +29,9 @@ function formatDuration(seconds: number): string {
  * Provides visual interface for recording meal descriptions
  */
 export function VoiceRecorder() {
-  const { t } = useTranslation('meals');
+  const { t, i18n } = useTranslation('meals');
+  const [activeTab, setActiveTab] = useState<'voice' | 'text'>('voice');
+  const [mealText, setMealText] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
   const [showRevertButton, setShowRevertButton] = useState(false);
   const [revertCountdown, setRevertCountdown] = useState(REVERT_BUTTON_DISPLAY_SECONDS);
@@ -56,6 +58,7 @@ export function VoiceRecorder() {
 
   const {
     uploadVoiceRecording,
+    submitTextMeal,
     revertMeal,
     isUploading,
     error: uploadError,
@@ -70,6 +73,7 @@ export function VoiceRecorder() {
   useEffect(() => {
     if (successMessage && currentMeal) {
       setShowSuccess(true);
+      setMealText('');
       
       // Hide success message after 5 seconds
       const successTimer = setTimeout(() => {
@@ -315,6 +319,17 @@ export function VoiceRecorder() {
     hasAutoSubmittedRef.current = false;
   };
 
+  const handleTextSubmit = async () => {
+    const trimmedText = mealText.trim();
+
+    if (!trimmedText || isUploading || isRecording) {
+      return;
+    }
+
+    clearError();
+    await submitTextMeal(trimmedText, i18n.resolvedLanguage || i18n.language || undefined);
+  };
+
   const error = recordingError || uploadError;
   const maxDuration = 5 * 60; // 5 minutes
   const progressPercent = (duration / maxDuration) * 100;
@@ -328,6 +343,28 @@ export function VoiceRecorder() {
       <p className="text-sm text-gray-600 text-center mb-6">
         {t('voiceRecorder.subtitle')}
       </p>
+
+      <div className="mb-6 flex rounded-lg bg-gray-100 p-1">
+        {(['voice', 'text'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              'flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors',
+              activeTab === tab
+                ? 'bg-white text-primary-600 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            )}
+            aria-pressed={activeTab === tab}
+          >
+            <span className="inline-flex items-center gap-2">
+              {tab === 'voice' ? <Mic className="h-4 w-4" /> : <Keyboard className="h-4 w-4" />}
+              {t(`voiceRecorder.tabs.${tab}`)}
+            </span>
+          </button>
+        ))}
+      </div>
 
       {/* Error Display */}
       {error && (
@@ -351,8 +388,8 @@ export function VoiceRecorder() {
         </div>
       )}
 
-      {/* Recording Interface */}
-      <div className="flex flex-col items-center">
+      {activeTab === 'voice' ? (
+        <div className="flex flex-col items-center">
         {/* Progress Ring / Record Button - Always at the top */}
         <div className="relative mb-4">
           {/* Background circle */}
@@ -518,7 +555,61 @@ export function VoiceRecorder() {
             </Button>
           </div>
         )}
-      </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="meal-text-input" className="mb-2 block text-sm font-medium text-gray-700">
+              {t('voiceRecorder.textInput.label')}
+            </label>
+            <textarea
+              id="meal-text-input"
+              value={mealText}
+              onChange={(e) => setMealText(e.target.value)}
+              rows={5}
+              placeholder={t('voiceRecorder.textInput.placeholder')}
+              disabled={isUploading || isRecording}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+            />
+            <p className="mt-2 text-xs text-gray-500">
+              {t('voiceRecorder.textInput.helper')}
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            onClick={handleTextSubmit}
+            isLoading={isUploading}
+            disabled={!mealText.trim() || isRecording}
+            className="w-full justify-center"
+          >
+            {!isUploading && <SendHorizonal className="mr-2 h-4 w-4" />}
+            {isUploading ? t('voiceRecorder.analyzing') : t('voiceRecorder.textInput.submit')}
+          </Button>
+
+          {showRevertButton && !isReverting && (
+            <Button
+              variant="outline"
+              onClick={handleRevert}
+              className="w-full flex items-center justify-center text-amber-700 border-amber-300 hover:bg-amber-50 hover:border-amber-400"
+            >
+              <Undo2 className="w-4 h-4 mr-2" />
+              {t('voiceRecorder.undoMeal', { seconds: revertCountdown })}
+            </Button>
+          )}
+
+          {isReverting && (
+            <Button
+              variant="outline"
+              disabled
+              className="w-full flex items-center justify-center"
+            >
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              {t('voiceRecorder.undoing')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

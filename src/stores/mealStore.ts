@@ -15,6 +15,18 @@ import type {
   ApiError 
 } from '../types';
 
+function getLocalClientTimestamp(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
 /**
  * Meal store state
  */
@@ -41,6 +53,7 @@ interface MealState {
 interface MealActions {
   // Voice recording & meal creation
   uploadVoiceRecording: (audioFile: File) => Promise<Meal | null>;
+  submitTextMeal: (text: string, language?: string) => Promise<Meal | null>;
   
   // Meal management
   revertMeal: (mealId: number) => Promise<boolean>;
@@ -86,6 +99,70 @@ export const useMealStore = create<MealStore>((set, get) => ({
   successMessage: null,
 
   // ===== ACTIONS =====
+
+  submitTextMeal: async (text, language) => {
+    logger.state('mealStore', 'submitTextMeal:start', { textLength: text.length, language });
+
+    set({
+      isUploading: true,
+      uploadProgress: 0,
+      error: null,
+      successMessage: null,
+    });
+
+    try {
+      set({ uploadProgress: 30 });
+
+      const clientTimestamp = getLocalClientTimestamp();
+      const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const payload = {
+        text,
+        language,
+        client_timestamp: clientTimestamp,
+        client_timezone: clientTimezone,
+      };
+
+      logger.api('POST', '/food/voice-inputs/text/', payload);
+      const meal = await MealService.submitTextMeal(payload);
+      logger.apiResponse('POST', '/food/voice-inputs/text/', 201, meal);
+
+      set({ uploadProgress: 100 });
+
+      const currentMeals = get().meals;
+      const calories = meal.total_calories != null ? Number(meal.total_calories) : null;
+      const caloriesText = calories != null && !isNaN(calories)
+        ? `${Math.round(calories)} calories recorded.`
+        : 'Meal recorded.';
+
+      logger.state('mealStore', 'submitTextMeal:success', { mealId: meal.id, calories: meal.total_calories });
+
+      set({
+        meals: [meal, ...currentMeals],
+        currentMeal: meal,
+        isUploading: false,
+        uploadProgress: 0,
+        successMessage: `Meal logged! ${caloriesText}`,
+      });
+
+      get().refreshDashboardData().catch(() => {
+        // Silently ignore dashboard refresh errors
+      });
+
+      return meal;
+    } catch (error) {
+      logger.error('submitTextMeal failed:', error);
+      const apiError = error as ApiError;
+      const errorMessage = typeof apiError === 'object' && apiError?.detail
+        ? apiError.detail
+        : 'Failed to process meal text. Please try again.';
+      set({
+        isUploading: false,
+        uploadProgress: 0,
+        error: errorMessage,
+      });
+      return null;
+    }
+  },
 
   /**
    * Upload voice recording and create meal

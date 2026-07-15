@@ -2,6 +2,16 @@
   "voiceRecorder": {
     "title": "Log Your Meal",
     "subtitle": "Describe what you just ate and our AI will analyze the nutritional content",
+    "tabs": {
+      "voice": "Voice",
+      "text": "Text"
+    },
+    "textInput": {
+      "label": "Describe your meal",
+      "placeholder": "Example: I had grilled chicken, rice, and a cucumber salad for lunch",
+      "helper": "Type what you ate and submit it for the same AI meal analysis used by voice input.",
+      "submit": "Submit meal"
+    },
     "recording": "Recording...",
     "processing": "Processing...",
     "tapToRecord": "Tap to record",
@@ -63,13 +73,13 @@
   "recentMeals": {
     "title": "Recent Meals",
     "noMeals": "No meals recorded yet",
-    "useVoiceRecorder": "Use the voice recorder above to log your first meal",
+    "useVoiceRecorder": "Use the meal input above to log your first meal",
     "viewAll": "View All"
   },
   "dayTimeline": {
     "title": "Today's Timeline",
     "noMeals": "No meals logged today",
-    "addFirst": "Record your first meal!",
+    "addFirst": "Log your first meal!",
     "meal": "meal",
     "meals": "meals",
     "loading": "Loading timeline...",
