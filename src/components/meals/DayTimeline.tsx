@@ -363,7 +363,8 @@ export function DayTimeline({ meals, isLoading }: DayTimelineProps) {
               
               {/* Meal card */}
               <div className="relative flex-1 min-w-0">
-                <div 
+                <div
+                  data-testid="timeline-meal"
                   onMouseEnter={() => setHoveredMealId(mealPos.meal.id)}
                   onMouseLeave={() => setHoveredMealId(null)}
                   onClick={() => {

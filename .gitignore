@@ -47,7 +47,6 @@ coverage/
 *.log
 
 # Optional: lock files
-package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
@@ -66,3 +65,11 @@ pnpm-lock.yaml
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code local overrides
+.claude/settings.local.json
+
+# Playwright
+test-results/
+playwright-report/
+e2e/.generated/
