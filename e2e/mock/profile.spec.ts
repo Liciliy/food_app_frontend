@@ -3,10 +3,9 @@ import { MOCK_TRANSCRIPTION } from '../support/mock-api';
 
 test.describe('profile and health context', () => {
   test('shows the empty state before any context is saved', async ({ page, signIn }) => {
-    test.fail(true, 'BUG: backend returns health_context_structured = {} for new users; ProfilePage checks `!structured`, so the empty-state hint never shows.');
     await signIn(page, '/profile');
     await expect(page.getByRole('heading', { name: 'Profile & Health Context' })).toBeVisible();
-    await expect(page.getByText('Structured context will appear after you save text or upload a voice note.')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('Structured context will appear after you save text or upload a voice note.')).toBeVisible();
   });
 
   test('saving text context stores it and shows the parsed version', async ({ page, api, signIn }) => {

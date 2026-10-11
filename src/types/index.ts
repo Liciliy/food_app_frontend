@@ -9,7 +9,7 @@
  * User profile information
  */
 export interface User {
-  pk: number;
+  id: number;
   email: string;
   first_name: string;
   last_name: string;
@@ -172,7 +172,7 @@ export interface Meal {
   consumed_weight_grams?: string | number | null;
   micronutrients?: MicronutrientEntry[] | null;
   macros?: Macros; // Computed macros object
-  food_items?: FoodItem[];
+  items?: FoodItem[];
 }
 
 // ===== STATISTICS TYPES =====
@@ -280,7 +280,7 @@ export interface NutritionReportData {
   meal_count: number;
   total_calories: number;
   macros?: Macros | null;
-  meal_type_breakdown?: Record<string, { count: number; calories: number }> | null;
+  meal_type_breakdown?: Record<string, number> | null; // meal type -> meal count
   nutrient_totals?: Record<string, NutrientTotal> | null;
   health_context?: string | null;
   health_context_applied_at?: string | null;
@@ -309,6 +309,7 @@ export interface GeneratedNutritionReportSummary {
   is_read?: boolean;
   report_preview?: string | null;
   period_label?: string | null;
+  period_key?: string | null;
   period_start?: string | null;
   period_end?: string | null;
 }

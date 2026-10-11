@@ -113,14 +113,14 @@ function MealItem({ meal }: { meal: Meal }) {
           </div>
 
           {/* Food Items */}
-          {meal.food_items && meal.food_items.length > 0 && (
+          {meal.items && meal.items.length > 0 && (
             <div>
               <div className="flex items-center text-xs text-gray-500 mb-2">
                 <Utensils className="w-3 h-3 mr-1" />
-                {t('meals:mealCard.itemsCount', { count: meal.food_items.length })}
+                {t('meals:mealCard.itemsCount', { count: meal.items.length })}
               </div>
               <div className="space-y-2">
-                {meal.food_items.map((item) => (
+                {meal.items.map((item) => (
                   <div 
                     key={item.id}
                     className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg"

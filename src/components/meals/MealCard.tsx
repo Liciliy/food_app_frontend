@@ -94,14 +94,14 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
       )}
 
       {/* Food Items */}
-      {!compact && meal.food_items && meal.food_items.length > 0 && (
+      {!compact && meal.items && meal.items.length > 0 && (
         <div className="space-y-2 mb-3">
           <div className="flex items-center text-xs text-gray-500 mb-1">
             <Utensils className="w-3 h-3 mr-1" />
-            {t('mealCard.itemsCount', { count: meal.food_items.length })}
+            {t('mealCard.itemsCount', { count: meal.items.length })}
           </div>
           <div className="flex flex-wrap gap-1">
-            {meal.food_items.slice(0, 5).map((item) => (
+            {meal.items.slice(0, 5).map((item) => (
               <span
                 key={item.id}
                 className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded-full"
@@ -112,9 +112,9 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
                 </span>
               </span>
             ))}
-            {meal.food_items.length > 5 && (
+            {meal.items.length > 5 && (
               <span className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-full">
-                {t('mealCard.moreItems', { count: meal.food_items.length - 5 })}
+                {t('mealCard.moreItems', { count: meal.items.length - 5 })}
               </span>
             )}
           </div>

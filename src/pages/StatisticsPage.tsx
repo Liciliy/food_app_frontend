@@ -56,11 +56,14 @@ type StatsView = 'analytics' | 'reports';
  * Get week string in YYYY-WNN format
  */
 function getWeekString(date: Date): string {
-  const year = date.getFullYear();
-  const firstDayOfYear = new Date(year, 0, 1);
-  const pastDaysOfYear = (date.getTime() - firstDayOfYear.getTime()) / 86400000;
-  const weekNumber = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7);
-  return `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+  // ISO 8601 week (Monday start; week 1 contains Jan 4), as the backend uses.
+  const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const isoWeekday = target.getUTCDay() || 7;
+  target.setUTCDate(target.getUTCDate() + 4 - isoWeekday); // Thursday of this week
+  const isoYear = target.getUTCFullYear();
+  const yearStart = Date.UTC(isoYear, 0, 1);
+  const weekNumber = Math.ceil(((target.getTime() - yearStart) / 86400000 + 1) / 7);
+  return `${isoYear}-W${weekNumber.toString().padStart(2, '0')}`;
 }
 
 /**
@@ -103,7 +106,11 @@ export function StatisticsPage() {
 
   // Calculate period strings
   const dateString = useMemo(() => {
-    return selectedDate.toISOString().split('T')[0];
+    // Local calendar date; toISOString() would give the UTC date.
+    const year = selectedDate.getFullYear();
+    const month = (selectedDate.getMonth() + 1).toString().padStart(2, '0');
+    const day = selectedDate.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }, [selectedDate]);
 
   const weekString = useMemo(() => {
@@ -649,7 +656,7 @@ function GeneratedReportsList({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-gray-900">{report.title || t('reports.generatedFallbackTitle')}</p>
-                  <p className="mt-1 text-xs text-gray-500">{report.period_label || report.report_type || t('reports.generatedUnknownPeriod')}</p>
+                  <p className="mt-1 text-xs text-gray-500">{[report.report_type, report.period_label || report.period_key].filter(Boolean).join(' · ') || t('reports.generatedUnknownPeriod')}</p>
                 </div>
                 {!report.is_read && (
                   <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">

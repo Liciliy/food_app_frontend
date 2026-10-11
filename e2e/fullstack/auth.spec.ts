@@ -51,7 +51,8 @@ test('an unverified account cannot sign in', async ({ page }) => {
 
   await fillLogin(page, email, 'Str0ng-Pass!');
   await loginSubmit(page).click();
-  await expect(page.locator('.text-red-700').first()).toBeVisible();
+  await expect(page.getByText(/verify your email address/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resend verification email' })).toBeVisible();
   await expect(page).toHaveURL(/\/auth$/);
 });
 

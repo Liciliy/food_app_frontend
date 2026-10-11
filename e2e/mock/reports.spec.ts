@@ -80,6 +80,7 @@ test.describe('nutrition reports', () => {
     await expect(list.getByText('1 saved reports')).toBeVisible();
     const entry = list.getByRole('button', { name: /Fresh unread summary/ });
     await expect(entry).toContainText('Unread');
+    await expect(entry).toContainText(`weekly · ${currentWeek().key}`);
     await entry.click();
 
     const detail = page.locator('section', { has: page.getByRole('heading', { name: 'Generated Report Detail' }) });

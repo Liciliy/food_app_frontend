@@ -35,10 +35,12 @@ test.describe('log a meal by text', () => {
   });
 
   test('the success message counts detected food items', async ({ page }) => {
-    test.fail(true, 'BUG: backend returns meal.items; frontend reads meal.food_items, so it always says "0 food items detected".');
     await page.getByLabel('Describe your meal').fill('Oatmeal with banana and peanut butter');
     await page.getByRole('button', { name: 'Submit meal' }).click();
-    await expect(page.getByText('3 food items detected')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('3 food items detected')).toBeVisible();
+    const recent = page.locator('section', { has: page.getByRole('heading', { name: 'Recent Meals' }) });
+    await expect(recent.getByText('3 items').first()).toBeVisible();
+    await expect(recent.getByText('Peanut butter').first()).toBeVisible();
   });
 
   test('a meal can be undone during the countdown', async ({ page, api }) => {

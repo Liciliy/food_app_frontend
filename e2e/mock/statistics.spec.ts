@@ -76,12 +76,22 @@ test.describe('statistics week numbering', () => {
   }
 
   test('on a Sunday the current ISO week is shown', async ({ page, api, signIn }) => {
-    test.fail(true, 'BUG: getWeekString() in StatisticsPage.tsx counts Sunday-start weeks from Jan 1, not ISO weeks; on Sundays (2026) it requests next week.');
     await expectWeekRequested(page, api, signIn, new Date('2026-10-11T12:00:00+03:00'));
   });
 
   test('in 2027 the current ISO week is shown on a Monday', async ({ page, api, signIn }) => {
-    test.fail(true, 'BUG: same getWeekString() issue; in years starting on Fri/Sat/Sun it is off by one every day.');
     await expectWeekRequested(page, api, signIn, new Date('2027-01-04T12:00:00+02:00'));
   });
+});
+
+test('just after midnight the daily view asks for the local date', async ({ page, api, signIn }) => {
+  // 00:30 in Kyiv is still the previous day in UTC.
+  const instant = new Date('2026-10-14T00:30:00+03:00');
+  await pinTime(page, api, instant);
+  await signIn(page, '/statistics');
+  await page.getByRole('button', { name: 'Daily', exact: true }).click();
+  await expect.poll(
+    () => api.requests.filter((request) => request.path === '/food/meals/stats/daily/').map((request) => request.query.get('date')),
+  ).toContain('2026-10-14');
+  expect(api.requests.some((request) => request.query.get('date') === '2026-10-13')).toBe(false);
 });

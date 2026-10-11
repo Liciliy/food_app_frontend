@@ -59,40 +59,30 @@ test.describe('login', () => {
   });
 
   test('wrong password shows the backend error message', async ({ page, api }) => {
-    test.fail(true, 'BUG: backend sends non_field_errors; authStore only reads `detail`, so users see "An unexpected error occurred".');
     await page.goto('/auth');
     await fillLogin(page, api.user.email, 'wrong-password');
     await loginSubmit(page).click();
-    await expect(page.getByText('Unable to log in with provided credentials.')).toBeVisible({ timeout: 3000 });
-  });
-
-  test('wrong password keeps the user on the login page with an error', async ({ page, api }) => {
-    await page.goto('/auth');
-    await fillLogin(page, api.user.email, 'wrong-password');
-    await loginSubmit(page).click();
-    await expect(page.getByText('An unexpected error occurred')).toBeVisible();
+    await expect(page.getByText('Unable to log in with provided credentials.')).toBeVisible();
     await expect(page).toHaveURL(/\/auth$/);
   });
 
   test('unverified email explains that verification is needed', async ({ page, api }) => {
-    test.fail(true, 'BUG: backend sends non_field_errors ["E-mail is not verified."]; authStore checks `detail` only, so the verify-email hint never shows.');
     api.addUnverifiedAccount('pending@example.com', 'Str0ng-Pass!');
     await page.goto('/auth');
     await fillLogin(page, 'pending@example.com', 'Str0ng-Pass!');
     await loginSubmit(page).click();
-    await expect(page.getByText(/verify your email address/i)).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText(/verify your email address/i)).toBeVisible();
   });
 
   test('verification email can be re-sent after an unverified login', async ({ page, api }) => {
-    test.fail(true, 'BUG: the resend button only appears for a verification error, which never shows (see non_field_errors bug above).');
     api.addUnverifiedAccount('pending@example.com', 'Str0ng-Pass!');
     await page.goto('/auth');
     await fillLogin(page, 'pending@example.com', 'Str0ng-Pass!');
     await loginSubmit(page).click();
-    await page.getByRole('button', { name: 'Resend verification email' }).click({ timeout: 3000 });
+    await page.getByRole('button', { name: 'Resend verification email' }).click();
     await page.getByPlaceholder('your@email.com').fill('pending@example.com');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(page.getByText('Verification email sent! Check your inbox.')).toBeVisible();
+    await expect(page.getByText('Verification email sent! Please check your inbox.')).toBeVisible();
     expect(api.requestsTo('POST', '/auth/registration/resend-email/')[0].body).toEqual({ email: 'pending@example.com' });
   });
 
@@ -166,6 +156,20 @@ test.describe('registration', () => {
 
     await page.getByRole('button', { name: 'Go to Login' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome Back' })).toBeVisible();
+  });
+});
+
+test.describe('registration errors', () => {
+  test('an already registered email shows the backend message', async ({ page, api }) => {
+    await page.goto('/auth');
+    await page.getByRole('button', { name: 'Sign Up' }).first().click();
+    await page.getByLabel('First Name').fill('Dup');
+    await page.getByLabel('Last Name').fill('User');
+    await page.getByLabel('Email Address').fill(api.user.email);
+    await page.getByLabel('Password', { exact: true }).fill('Str0ng-Pass!');
+    await page.getByLabel('Confirm Password').fill('Str0ng-Pass!');
+    await page.locator('form').getByRole('button', { name: 'Sign Up' }).click();
+    await expect(page.getByText('A user is already registered with this e-mail address.')).toBeVisible();
   });
 });
 

@@ -381,7 +381,7 @@ export function VoiceRecorder() {
             <div>
               <p className="text-sm font-medium text-green-800">{successMessage}</p>
               <p className="text-xs text-green-700 mt-1">
-                {t('voiceRecorder.foodItemsDetected', { count: currentMeal.food_items?.length || 0 })}
+                {t('voiceRecorder.foodItemsDetected', { count: currentMeal.items?.length || 0 })}
               </p>
             </div>
           </div>

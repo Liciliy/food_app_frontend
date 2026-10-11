@@ -96,8 +96,8 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       // Token is invalid or expired
       removeToken();
-      // Redirect to login page (will be handled by routing logic)
-      window.location.href = '/login';
+      // Redirect to the login page
+      window.location.href = '/auth';
     }
 
     // Format error for consistent handling
@@ -107,10 +107,19 @@ apiClient.interceptors.response.use(
     };
 
     if (error.response?.data) {
-      const errorData = error.response.data as ApiError;
-      apiError.detail = errorData.detail || errorData.message || apiError.detail;
-      apiError.errors = errorData.errors;
+      const errorData = error.response.data as ApiError & Record<string, unknown>;
+      // DRF returns field errors at the top level, e.g. { email: ['...'] }.
+      const fieldErrors: Record<string, string[]> = {};
+      for (const [key, value] of Object.entries(errorData)) {
+        if (!['detail', 'message', 'errors', 'non_field_errors'].includes(key) && Array.isArray(value)) {
+          fieldErrors[key] = value.map(String);
+        }
+      }
+      apiError.errors = errorData.errors ?? (Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined);
       apiError.non_field_errors = errorData.non_field_errors;
+      // Form-level errors (e.g. bad credentials) come in non_field_errors.
+      apiError.detail =
+        errorData.detail || errorData.message || errorData.non_field_errors?.[0] || apiError.detail;
     } else if (error.message) {
       apiError.detail = error.message;
     }

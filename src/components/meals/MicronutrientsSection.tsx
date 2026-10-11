@@ -36,8 +36,8 @@ export function MicronutrientsSection({ meal, className = '' }: MicronutrientsSe
 
   const mealMicronutrients = meal.micronutrients || [];
   const itemsWithMicronutrients = useMemo(
-    () => (meal.food_items || []).filter((item) => item.micronutrients && item.micronutrients.length > 0),
-    [meal.food_items]
+    () => (meal.items || []).filter((item) => item.micronutrients && item.micronutrients.length > 0),
+    [meal.items]
   );
 
   const totalMicronutrientCount = mealMicronutrients.length + itemsWithMicronutrients.reduce((sum, item) => sum + (item.micronutrients?.length || 0), 0);

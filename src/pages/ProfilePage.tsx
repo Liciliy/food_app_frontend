@@ -68,6 +68,10 @@ export function ProfilePage() {
   };
 
   const structured = user?.health_context_structured;
+  // The backend returns {} when nothing has been parsed yet.
+  const hasStructured = !!structured && Object.values(structured).some(
+    (value) => (Array.isArray(value) ? value.length > 0 : !!value)
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -197,7 +201,7 @@ export function ProfilePage() {
               </div>
             </div>
 
-            {!structured ? (
+            {!structured || !hasStructured ? (
               <p className="text-sm text-gray-500">{t('profile.structuredEmpty')}</p>
             ) : (
               <div className="space-y-4 text-sm">
