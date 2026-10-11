@@ -116,6 +116,20 @@ directory (`../food_app`). They are not copied here, so they never go stale:
 - **[Strategic Goals](STRATEGIC_GOALS.md)** - Long-term feature roadmap
 - **[TODO List](TODO.md)** - Current development status and planned features
 
+## 🧪 Testing
+
+Playwright browser tests cover every flow on desktop and a phone viewport:
+
+```bash
+make e2e-install   # first time only: downloads Playwright's Chromium
+make e2e           # mocked API, no backend needed (~45 s)
+make e2e-fake      # real backend from ../food_app, fake LLM (~2 min)
+make e2e-real      # real OpenAI calls: costs money, run rarely
+```
+
+Setup, run options, debugging and how to write tests:
+[e2e/README.md](e2e/README.md).
+
 ## ☁️ Deployment
 
 This frontend is deployed on Cloudflare Pages.

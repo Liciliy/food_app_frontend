@@ -42,7 +42,14 @@ make dev
 ```bash
 # Type checking + ESLint, then production build
 make check
+
+# Browser tests (Playwright), mocked API, desktop + phone
+make e2e-install   # first time only
+make e2e
 ```
+
+See [e2e/README.md](e2e/README.md) for the full-stack modes
+(`make e2e-fake`, `make e2e-real`), debugging, and writing tests.
 
 ## 📝 Code Style
 
@@ -176,9 +183,10 @@ refactor(api): use environment variable for base URL
 2. **Make your changes** following the code style guidelines
 
 3. **Test your changes**:
-   - Run `make lint` to check for type errors
-   - Run `make build` to ensure production build works
-   - Test manually in the browser
+   - Run `make check` (types, ESLint, production build)
+   - Run `make e2e`; also `make e2e-fake` if you touched API calls
+     (see the table in [e2e/README.md](e2e/README.md))
+   - Add or update Playwright tests for changed behavior
 
 4. **Commit your changes** with a descriptive message
 
