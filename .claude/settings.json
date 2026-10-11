@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make help)",
+      "Bash(make lint)",
+      "Bash(make build)",
+      "Bash(make check)",
+      "Bash(npm run lint)",
+      "Bash(npm run build)",
+      "Bash(npx tsc -b)",
+      "Bash(npx eslint *)",
+      "Bash(make e2e)",
+      "Bash(make e2e-fake)",
+      "Bash(make e2e-install)",
+      "Bash(npx playwright test *)",
+      "Bash(npx playwright show-report *)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(npx wrangler *)",
+      "Bash(make e2e-real)",
+      "Bash(E2E_MODE=real *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)"
+    ],
+    "additionalDirectories": [
+      "../food_app"
+    ]
+  }
+}

@@ -16,7 +16,7 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 - Node.js 18+
 - npm or yarn
-- Backend API running locally (see [frontend_development_guide.md](frontend_development_guide.md))
+- Backend API running locally (see [frontend_development_guide.md](../food_app/docs/frontend_development_guide.md))
 
 ### Getting Started
 
@@ -40,11 +40,8 @@ make dev
 ### Running Checks
 
 ```bash
-# Type checking
-make lint
-
-# Build for production
-make build
+# Type checking + ESLint, then production build
+make check
 ```
 
 ## 📝 Code Style
@@ -236,6 +233,6 @@ src/
 ## ❓ Questions?
 
 Check the documentation files:
-- [frontend_development_guide.md](frontend_development_guide.md)
+- [frontend_development_guide.md](../food_app/docs/frontend_development_guide.md)
 - [TODO.md](TODO.md)
 - [STRATEGIC_GOALS.md](STRATEGIC_GOALS.md)

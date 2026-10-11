@@ -5,7 +5,7 @@ This repository is a Vite + React 19 + TypeScript frontend deployed on Cloudflar
 ## High-signal repo facts
 
 - Production frontend domain is `https://meal-hunter.uk`.
-- Planned backend API hostname is `https://backend.meal-hunter.uk`.
+- Backend API hostname is `https://backend.meal-hunter.uk` (`backend-meal-hunter.duckdns.org` is a legacy alias).
 - Cloudflare Pages is the active deployment target. Do not assume Vercel or Netlify conventions.
 - Client-side routing uses `BrowserRouter`, so SPA fallback must keep working through `public/_redirects`.
 - API base URL is driven by `VITE_API_BASE_URL` in Cloudflare Pages or `.env.production` for local production builds.
@@ -20,9 +20,9 @@ This repository is a Vite + React 19 + TypeScript frontend deployed on Cloudflar
 
 ## Validation defaults
 
-- Use the narrowest relevant validation first.
-- For code changes, prefer `npm run build` or `npx tsc --noEmit`.
-- There is no established automated test suite yet, so do not assume unit or E2E coverage exists.
+- Validate code changes with `make check` (tsc + ESLint + build); ESLint must stay at 0 errors.
+- Run Playwright E2E tests after every change: `make e2e` always, `make e2e-fake` for API-facing changes, `make e2e-real` (paid) only for LLM-facing changes. See `AGENTS.md` and `e2e/README.md`.
+- API contracts live in the backend repo at `../food_app/docs/` (see `AGENTS.md`); do not copy them here.
 
 ## Token-efficiency guidance
 

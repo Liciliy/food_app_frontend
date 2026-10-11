@@ -79,6 +79,13 @@
 - [x] Backend DNS subdomain reserved (`backend.meal-hunter.uk`)
 - [ ] Final production API deployment on `backend.meal-hunter.uk`
 - [ ] Environment configuration (.env files)
-- [ ] Production build optimization
+- [ ] Production build optimization: split the JS bundle (currently ~968 KB,
+      ~284 KB gzip; Vite warns above 500 KB)
+  - [ ] Lazy-load routes in `src/App.tsx` with `React.lazy` + `Suspense`
+        (`StatisticsPage` and its Recharts charts are the largest chunk)
+  - [ ] Move vendor libs (`recharts`, `react-dom`, `i18next`) into separate
+        chunks via `build.rollupOptions.output.manualChunks` in `vite.config.ts`
+  - [ ] Done when `make build` shows no chunk-size warning and every route
+        still loads (including deep-link refresh via `public/_redirects`)
 - [ ] Docker setup (optional)
 - [ ] CI/CD pipeline (optional)

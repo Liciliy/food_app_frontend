@@ -27,11 +27,21 @@ A modern, mobile-first web application for tracking meals using voice recordings
 
 - Node.js 18+ 
 - npm or yarn
-- Backend API running (see [frontend_development_guide.md](frontend_development_guide.md))
+- Backend API running (see [frontend_development_guide.md](../food_app/docs/frontend_development_guide.md))
 
 ## 🚀 Quick Start
 
 ### 1. Clone and Install
+
+Clone this repo **next to** the backend repo (`food_app`), in the same parent
+directory. Docs links, agent instructions (`AGENTS.md`), and the backend's
+`make dev-all` all reach the other repo by the relative path `../food_app`:
+
+```
+Projects/
+├── food_app/         # Django backend (API contract + frontend guides)
+└── food_app_front/   # this repo
+```
 
 ```bash
 git clone <repository-url>
@@ -86,17 +96,25 @@ src/
 | `make dev` | Start development server |
 | `make build` | Build for production |
 | `make preview` | Preview production build |
-| `make lint` | Run TypeScript type checking |
+| `make lint` | Run TypeScript type checking and ESLint |
+| `make check` | Lint, then production build (run before committing) |
+| `make e2e` | Playwright E2E tests, mocked API, desktop + phone (see [e2e/README.md](e2e/README.md)) |
+| `make e2e-fake` | E2E against the real backend (`../food_app`) with a fake LLM |
+| `make e2e-real` | E2E with real OpenAI calls (costs money; run rarely) |
 | `make clean` | Remove node_modules and build files |
 | `make install` | Install dependencies |
 
 ## 📖 Documentation
 
-- **[Frontend Development Guide](frontend_development_guide.md)** - Complete API reference and implementation details
-- **[Time Detection Guide](frontend_time_detection_guide.md)** - How meal time extraction works
+API contracts and feature guides live in the backend repo, cloned as a sibling
+directory (`../food_app`). They are not copied here, so they never go stale:
+
+- **[Frontend Development Guide](../food_app/docs/frontend_development_guide.md)** - Complete API reference and implementation details
+- **[Latest Updates Handoff](../food_app/docs/frontend_latest_updates_handoff.md)** - What changed in the backend recently
+- **[All frontend guides](../food_app/docs/README.md)** - Index of every `frontend_*_guide.md`
+- **[API Specification](../food_app/docs/api/openapi.yaml)** - Generated OpenAPI 3.0 spec
 - **[Strategic Goals](STRATEGIC_GOALS.md)** - Long-term feature roadmap
 - **[TODO List](TODO.md)** - Current development status and planned features
-- **[API Specification](openapi.yaml)** - OpenAPI 3.0 spec for the backend
 
 ## ☁️ Deployment
 
@@ -115,7 +133,7 @@ The app uses React Router with `BrowserRouter`, so Cloudflare Pages must serve `
 ### Production DNS
 
 - **Frontend:** `meal-hunter.uk`
-- **Backend subdomain reserved:** `backend.meal-hunter.uk`
+- **Backend:** `backend.meal-hunter.uk`
 
 ### Production Environment Variables
 

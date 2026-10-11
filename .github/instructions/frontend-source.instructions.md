@@ -13,4 +13,4 @@ description: "Use when editing React or TypeScript source in the Food Tracker fr
 - Preserve the existing environment-driven API entry point via `VITE_API_BASE_URL`.
 - When adding user-facing copy to existing flows, check whether the feature already uses i18n and add locale keys instead of hardcoding new strings into shared UI.
 - Be careful with route changes: this app is hosted on Cloudflare Pages and depends on SPA fallback behavior.
-- After meaningful source edits, prefer `npm run build` as the default validation unless a cheaper slice-specific check exists.
+- After meaningful source edits, run `make check` (tsc + ESLint + build) and `make e2e` (Playwright, mocked API).
