@@ -39,6 +39,9 @@ import {
 import { MealHistoryList } from '../components/stats/MealHistoryList';
 import { formatDate } from '../utils';
 import type {
+  DailyStats,
+  WeeklyStats,
+  MonthlyStats,
   GeneratedNutritionReportDetail,
   GeneratedNutritionReportSummary,
   NutritionReportData,
@@ -947,9 +950,9 @@ function SummaryCard({ icon, label, value, unit, color }: SummaryCardProps) {
  */
 interface InsightsPanelProps {
   period: TimePeriod;
-  dailyStats: any;
-  weeklyStats: any;
-  monthlyStats: any;
+  dailyStats: DailyStats | null;
+  weeklyStats: WeeklyStats | null;
+  monthlyStats: MonthlyStats | null;
 }
 
 function InsightsPanel({ period, dailyStats, weeklyStats, monthlyStats }: InsightsPanelProps) {

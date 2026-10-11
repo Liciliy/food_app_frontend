@@ -15,6 +15,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
+import type { TooltipContentProps } from 'recharts';
 import type { WeeklyStats } from '../../types';
 
 interface MealPatternChartProps {
@@ -25,7 +26,7 @@ interface MealPatternChartProps {
 /**
  * Custom tooltip
  */
-function CustomTooltip({ active, payload }: any) {
+function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;

@@ -46,7 +46,7 @@ export function AudioVisualizer({ stream, isRecording, className = '' }: AudioVi
     if (!canvas) return;
 
     // Set up audio context
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!)();
     audioContextRef.current = audioContext;
 
     const analyser = audioContext.createAnalyser();
@@ -75,7 +75,6 @@ export function AudioVisualizer({ stream, isRecording, className = '' }: AudioVi
 
       animationRef.current = requestAnimationFrame(draw);
 
-      // @ts-ignore - TypeScript strict mode issue with Web Audio API types
       analyserRef.current.getByteTimeDomainData(dataArrayRef.current);
 
       const width = rect.width;
@@ -114,7 +113,6 @@ export function AudioVisualizer({ stream, isRecording, className = '' }: AudioVi
 
       // Draw frequency bars (bottom half)
       const barDataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-      // @ts-ignore - TypeScript strict mode issue with Web Audio API types
       analyserRef.current.getByteFrequencyData(barDataArray);
       
       const barWidth = width / 50; // Show 50 bars

@@ -15,6 +15,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
+import type { TooltipContentProps } from 'recharts';
 import type { DailyStats } from '../../types';
 
 interface DailyNutritionChartProps {
@@ -45,7 +46,7 @@ const DAILY_TARGETS = {
 /**
  * Custom tooltip for the chart
  */
-function CustomTooltip({ active, payload }: any) {
+function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;

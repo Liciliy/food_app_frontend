@@ -107,7 +107,7 @@ apiClient.interceptors.response.use(
     };
 
     if (error.response?.data) {
-      const errorData = error.response.data as any;
+      const errorData = error.response.data as ApiError;
       apiError.detail = errorData.detail || errorData.message || apiError.detail;
       apiError.errors = errorData.errors;
       apiError.non_field_errors = errorData.non_field_errors;
@@ -122,7 +122,7 @@ apiClient.interceptors.response.use(
 /**
  * Helper function to handle multipart form data uploads
  */
-export const createFormData = (data: Record<string, any>): FormData => {
+export const createFormData = (data: Record<string, unknown>): FormData => {
   const formData = new FormData();
   
   Object.entries(data).forEach(([key, value]) => {

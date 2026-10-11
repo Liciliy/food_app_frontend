@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
+import type { PieLabelRenderProps, TooltipContentProps } from 'recharts';
 import type { Macros } from '../../types';
 
 interface MacroDistributionChartProps {
@@ -32,8 +33,8 @@ const MACRO_COLORS = {
 /**
  * Custom label for pie slices
  */
-function renderCustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) {
-  if (percent < 0.05) return null; // Don't show label for very small slices
+function renderCustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }: PieLabelRenderProps) {
+  if (percent === undefined || midAngle === undefined || percent < 0.05) return null; // Don't show label for very small slices
   
   const RADIAN = Math.PI / 180;
   const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
@@ -58,7 +59,7 @@ function renderCustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent
 /**
  * Custom tooltip
  */
-function CustomTooltip({ active, payload }: any) {
+function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;

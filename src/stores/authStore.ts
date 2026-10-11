@@ -320,7 +320,7 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false,
             error: null,
           });
-        } catch (error) {
+        } catch {
           // Token is invalid, clear auth state
           removeToken();
           set({
