@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, AudioLines, CalendarDays, FileAudio, Save, Sparkles, UserRound } from 'lucide-react';
+import { ArrowLeft, AudioLines, CalendarDays, FileAudio, FileText, Save, Sparkles, UserRound } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { InputField } from '../components/common/InputField';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
+import { TwoFactorSection } from '../components/profile/TwoFactorSection';
 import { useAuthStore } from '../stores/authStore';
+
+/** The backend rejects longer health context text (400). */
+const HEALTH_CONTEXT_MAX_CHARACTERS = 5000;
 
 export function ProfilePage() {
   const { t } = useTranslation(['auth', 'common']);
   const {
     user,
-    isLoading,
+    isSavingProfile,
+    isUploadingHealthContext,
     error,
     successMessage,
     updateProfile,
@@ -22,7 +27,6 @@ export function ProfilePage() {
 
   const [healthContext, setHealthContext] = useState('');
   const [healthContextAppliedAt, setHealthContextAppliedAt] = useState('');
-  const [isUploadingVoice, setIsUploadingVoice] = useState(false);
 
   const {
     isRecording,
@@ -48,22 +52,25 @@ export function ProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateProfile({
-      health_context: healthContext.trim() || null,
-      health_context_applied_at: healthContextAppliedAt || null,
-    });
+    try {
+      await updateProfile({
+        health_context: healthContext.trim() || null,
+        health_context_applied_at: healthContextAppliedAt || null,
+      });
+    } catch {
+      // The store sets the error shown in the banner; typed text stays.
+    }
   };
 
   const handleVoiceUpload = async () => {
     const audioFile = getAudioFile();
     if (!audioFile) return;
 
-    setIsUploadingVoice(true);
     try {
       await uploadHealthContextVoice(audioFile, healthContextAppliedAt || undefined);
       resetRecording();
-    } finally {
-      setIsUploadingVoice(false);
+    } catch {
+      // The store sets the error shown in the banner.
     }
   };
 
@@ -79,17 +86,25 @@ export function ProfilePage() {
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/dashboard">
-              <Button variant="ghost" size="sm" className="px-2">
+              <Button variant="ghost" size="sm" className="h-10 w-10 px-0" aria-label={t('common:back')}>
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold text-gray-900">{t('profile.title')}</h1>
-              <p className="truncate text-sm text-gray-500">{t('profile.subtitle')}</p>
+              <h1 className="truncate text-base font-semibold text-gray-900 sm:text-lg">{t('profile.title')}</h1>
+              <p className="hidden truncate text-sm text-gray-500 sm:block">{t('profile.subtitle')}</p>
             </div>
           </div>
-          <Link to="/statistics">
-            <Button variant="outline" size="sm">{t('profile.viewReports')}</Button>
+          <Link to="/statistics" className="shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 whitespace-nowrap px-3 sm:h-auto"
+              aria-label={t('profile.viewReports')}
+            >
+              <FileText className="h-4 w-4 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only">{t('profile.viewReports')}</span>
+            </Button>
           </Link>
         </div>
       </header>
@@ -108,8 +123,17 @@ export function ProfilePage() {
             </div>
 
             {(error || successMessage) && (
-              <div className={`mb-4 rounded-lg border px-4 py-3 text-sm ${error ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700'}`}>
+              <div
+                role={error ? 'alert' : 'status'}
+                aria-live={error ? undefined : 'polite'}
+                className={`mb-4 rounded-lg border px-4 py-3 text-sm ${error ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700'}`}>
                 {error || successMessage}
+              </div>
+            )}
+
+            {user?.health_context_parse_status === 'failed' && (
+              <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                {t('profile.parseFailed')}
               </div>
             )}
 
@@ -123,9 +147,19 @@ export function ProfilePage() {
                   value={healthContext}
                   onChange={(e) => setHealthContext(e.target.value)}
                   rows={6}
+                  maxLength={HEALTH_CONTEXT_MAX_CHARACTERS}
+                  aria-describedby="health-context-count"
                   placeholder={t('profile.healthContextPlaceholder')}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-base text-gray-900 sm:text-sm transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
+                <p
+                  id="health-context-count"
+                  className={`mt-1 text-right text-xs ${healthContext.length >= HEALTH_CONTEXT_MAX_CHARACTERS ? 'font-medium text-red-600' : 'text-gray-500'}`}
+                >
+                  {healthContext.length >= HEALTH_CONTEXT_MAX_CHARACTERS
+                    ? t('profile.healthContextLimitReached', { max: HEALTH_CONTEXT_MAX_CHARACTERS })
+                    : t('profile.healthContextCount', { count: healthContext.length, max: HEALTH_CONTEXT_MAX_CHARACTERS })}
+                </p>
               </div>
 
               <InputField
@@ -139,7 +173,7 @@ export function ProfilePage() {
               />
 
               <div className="flex justify-end">
-                <Button type="submit" isLoading={isLoading}>
+                <Button type="submit" isLoading={isSavingProfile} disabled={isUploadingHealthContext}>
                   <Save className="mr-2 h-4 w-4" />
                   {t('common:save')}
                 </Button>
@@ -160,7 +194,7 @@ export function ProfilePage() {
 
             <div className="flex flex-wrap items-center gap-3">
               {!isRecording ? (
-                <Button onClick={() => startRecording('toggle')} disabled={isUploadingVoice || isLoading}>
+                <Button onClick={() => startRecording('toggle')} disabled={isUploadingHealthContext || isSavingProfile}>
                   <AudioLines className="mr-2 h-4 w-4" />
                   {t('profile.startVoiceNote')}
                 </Button>
@@ -178,7 +212,7 @@ export function ProfilePage() {
 
             {audioBlob && !isRecording && (
               <div className="mt-4 flex flex-wrap gap-3">
-                <Button onClick={handleVoiceUpload} isLoading={isUploadingVoice || isLoading}>
+                <Button onClick={handleVoiceUpload} isLoading={isUploadingHealthContext}>
                   {t('profile.submitVoiceNote')}
                 </Button>
                 <Button variant="outline" onClick={resetRecording}>
@@ -190,6 +224,8 @@ export function ProfilePage() {
         </section>
 
         <aside className="space-y-6">
+          <TwoFactorSection />
+
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="mb-4 flex items-start gap-3">
               <div className="rounded-xl bg-sky-50 p-2 text-sky-600">

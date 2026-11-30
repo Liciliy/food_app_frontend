@@ -3,7 +3,7 @@
  * Handles user authentication with email and password
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { Mail, Lock, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { Button } from '../common/Button';
 import { InputField } from '../common/InputField';
+import { MfaCodeForm } from './MfaCodeForm';
 import { useAuthStore } from '../../stores/authStore';
 import type { LoginRequest } from '../../types';
 
@@ -30,13 +31,14 @@ const createLoginSchema = (t: (key: string, options?: Record<string, unknown>) =
 
 interface LoginFormProps {
   onSwitchToRegister?: () => void;
+  onForgotPassword?: () => void;
 }
 
 /**
  * Login form component
  * Provides email/password authentication with validation
  */
-export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
+export function LoginForm({ onSwitchToRegister, onForgotPassword }: LoginFormProps) {
   const { t } = useTranslation('auth');
   const [showPassword, setShowPassword] = useState(false);
   const [showResendForm, setShowResendForm] = useState(false);
@@ -47,6 +49,8 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     isLoading, 
     error, 
     successMessage, 
+    mfaChallenge,
+    cancelMfaChallenge,
     clearError, 
     clearSuccess 
   } = useAuthStore();
@@ -60,6 +64,7 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     handleSubmit,
     formState: { errors },
     getValues,
+    resetField,
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     mode: 'onBlur',
@@ -105,10 +110,28 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     setShowPassword(!showPassword);
   };
 
+  // Leaving the code step (back link or expired token): empty password.
+  const wasInMfaStep = useRef(false);
+  const isInMfaStep = mfaChallenge !== null;
+  useEffect(() => {
+    if (wasInMfaStep.current && !isInMfaStep) {
+      resetField('password');
+    }
+    wasInMfaStep.current = isInMfaStep;
+  }, [isInMfaStep, resetField]);
+
+  const handleBackFromMfa = () => {
+    cancelMfaChallenge();
+  };
+
   /**
    * Check if error is about email verification
    */
   const isVerificationError = error?.toLowerCase().includes('verify');
+
+  if (mfaChallenge !== null) {
+    return <MfaCodeForm onBack={handleBackFromMfa} />;
+  }
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -123,13 +146,13 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
         </div>
 
         {successMessage && (
-          <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+          <div role="status" aria-live="polite" className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
             <p className="text-sm text-green-700">{successMessage}</p>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-sm text-red-700">{error}</p>
             {isVerificationError && (
               <button
@@ -156,7 +179,8 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
                 value={resendEmail}
                 onChange={(e) => setResendEmail(e.target.value)}
                 placeholder="your@email.com"
-                className="flex-1 px-3 py-2 text-sm border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                autoComplete="email"
+                className="flex-1 px-3 py-2 text-base sm:text-sm border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
               <Button
                 type="button"
@@ -184,6 +208,7 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
             type="email"
             placeholder={t('login.emailPlaceholder')}
             leftIcon={<Mail />}
+            autoComplete="username"
             error={errors.email?.message}
             {...register('email')}
           />
@@ -194,13 +219,14 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
               type={showPassword ? 'text' : 'password'}
               placeholder={t('login.passwordPlaceholder')}
               leftIcon={<Lock />}
+              autoComplete="current-password"
               error={errors.password?.message}
               {...register('password')}
             />
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-3 top-8 text-gray-400 hover:text-gray-600 focus:outline-none"
+              className="absolute right-1 top-6 flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-md p-2 text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0 sm:min-w-0"
               aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
             >
               {showPassword ? (
@@ -210,6 +236,18 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
               )}
             </button>
           </div>
+
+          {onForgotPassword && (
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={onForgotPassword}
+                className="inline-flex min-h-[2.75rem] items-center text-sm font-medium text-primary-600 hover:text-primary-500 focus:outline-none focus:underline sm:min-h-0"
+              >
+                {t('login.forgotPassword')}
+              </button>
+            </div>
+          )}
 
           <Button
             type="submit"

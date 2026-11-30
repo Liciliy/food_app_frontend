@@ -109,7 +109,7 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
   if (registrationComplete && successMessage) {
     return (
       <div className="w-full max-w-md mx-auto">
-        <div className="card text-center">
+        <div className="card text-center" role="status" aria-live="polite">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-8 h-8 text-green-600" />
           </div>
@@ -147,7 +147,7 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-sm text-red-700">{error}</p>
           </div>
         )}
@@ -159,6 +159,7 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               type="text"
               placeholder={t('register.firstNamePlaceholder')}
               leftIcon={<User />}
+              autoComplete="given-name"
               error={errors.first_name?.message}
               {...register('first_name')}
             />
@@ -167,6 +168,7 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               type="text"
               placeholder={t('register.lastNamePlaceholder')}
               leftIcon={<User />}
+              autoComplete="family-name"
               error={errors.last_name?.message}
               {...register('last_name')}
             />
@@ -177,7 +179,8 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
             type="email"
             placeholder={t('register.emailPlaceholder')}
             leftIcon={<Mail />}
-            error={errors.email?.message}
+            autoComplete="email"
+              error={errors.email?.message}
             {...register('email')}
           />
 
@@ -187,13 +190,14 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               type={showPassword ? 'text' : 'password'}
               placeholder={t('register.passwordPlaceholder')}
               leftIcon={<Lock />}
+              autoComplete="new-password"
               error={errors.password1?.message}
               {...register('password1')}
             />
             <button
               type="button"
               onClick={togglePasswordVisibility}
-              className="absolute right-3 top-8 text-gray-400 hover:text-gray-600 focus:outline-none"
+              className="absolute right-1 top-6 flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-md p-2 text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0 sm:min-w-0"
               aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
             >
               {showPassword ? (
@@ -210,13 +214,14 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               type={showConfirmPassword ? 'text' : 'password'}
               placeholder={t('register.confirmPasswordPlaceholder')}
               leftIcon={<Lock />}
+              autoComplete="new-password"
               error={errors.password2?.message}
               {...register('password2')}
             />
             <button
               type="button"
               onClick={toggleConfirmPasswordVisibility}
-              className="absolute right-3 top-8 text-gray-400 hover:text-gray-600 focus:outline-none"
+              className="absolute right-1 top-6 flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-md p-2 text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0 sm:min-w-0"
               aria-label={showConfirmPassword ? t('login.hidePassword') : t('login.showPassword')}
             >
               {showConfirmPassword ? (
@@ -228,11 +233,11 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
           </div>
 
           <div className="text-xs text-gray-500">
-            <p>Password requirements:</p>
+            <p>{t('register.passwordRequirements.title')}</p>
             <ul className="list-disc list-inside mt-1 space-y-1">
-              <li>At least 8 characters long</li>
-              <li>Contains uppercase and lowercase letters</li>
-              <li>Contains at least one number</li>
+              <li>{t('register.passwordRequirements.length')}</li>
+              <li>{t('register.passwordRequirements.case')}</li>
+              <li>{t('register.passwordRequirements.number')}</li>
             </ul>
           </div>
 

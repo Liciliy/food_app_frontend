@@ -8,6 +8,9 @@ import { createFormData } from './api';
 import type { 
   User, 
   AuthResponse, 
+  LoginResponse,
+  MfaLoginCodeRequest,
+  PasswordResetConfirmRequest,
   LoginRequest, 
   RegisterRequest,
   RegisterResponse,
@@ -27,9 +30,33 @@ export class AuthService {
    * @param credentials - Email and password
    * @returns Promise with user data and authentication token
    */
-  static async login(credentials: LoginRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/login/', credentials);
+  static async login(credentials: LoginRequest): Promise<LoginResponse> {
+    const response = await apiClient.post<LoginResponse>('/auth/login/', credentials);
     return response.data;
+  }
+
+  /**
+   * Second login step for users with MFA: ephemeral token plus a code
+   * (or a backup code). Answers like a normal login.
+   */
+  static async loginWithCode(data: MfaLoginCodeRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/login/code/', data);
+    return response.data;
+  }
+
+  /** Send the login code again (email method only; harmless for app). */
+  static async resendLoginCode(ephemeralToken: string): Promise<void> {
+    await apiClient.post('/auth/login/code/resend/', { ephemeral_token: ephemeralToken });
+  }
+
+  /** Ask the backend to email a reset link. Always answers 200 for valid emails. */
+  static async requestPasswordReset(email: string): Promise<void> {
+    await apiClient.post('/auth/password/reset/', { email });
+  }
+
+  /** Set a new password with the uid and token from the emailed link. */
+  static async confirmPasswordReset(data: PasswordResetConfirmRequest): Promise<void> {
+    await apiClient.post('/auth/password/reset/confirm/', data);
   }
 
   /**
