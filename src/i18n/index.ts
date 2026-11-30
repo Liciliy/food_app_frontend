@@ -59,6 +59,10 @@ i18n
   .init({
     resources,
     fallbackLng: 'en',
+    // "uk-UA" (what browsers report) resolves to "uk"
+    supportedLngs: ['en', 'uk'],
+    nonExplicitSupportedLngs: true,
+    load: 'languageOnly',
     defaultNS,
     ns: namespaces,
 
@@ -83,5 +87,13 @@ i18n
       useSuspense: true,
     },
   });
+
+// Keep <html lang> in sync for screen readers and hyphenation.
+const syncDocumentLanguage = (): void => {
+  document.documentElement.lang = i18n.resolvedLanguage ?? 'en';
+};
+i18n.on('initialized', syncDocumentLanguage);
+i18n.on('languageChanged', syncDocumentLanguage);
+syncDocumentLanguage();
 
 export default i18n;

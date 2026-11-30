@@ -3,59 +3,42 @@
  * Protects routes that require authentication
  */
 
-import { useEffect } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../stores/authStore';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 
 interface AuthGuardProps {
   children: ReactNode;
-  fallback?: ReactNode;
 }
 
 /**
  * Authentication guard component
- * Ensures user is authenticated before rendering protected content
- * Automatically initializes authentication on app startup
+ * Shows a spinner during the first token validation, sends signed-out
+ * visitors to /auth (remembering where they wanted to go) and otherwise
+ * renders the protected page.
  */
-export function AuthGuard({ children, fallback }: AuthGuardProps) {
-  const { isAuthenticated, isLoading, initializeAuth } = useAuthStore();
+export function AuthGuard({ children }: AuthGuardProps) {
+  const { t } = useTranslation('common');
+  const isInitializing = useAuthStore((state) => state.isInitializing);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const location = useLocation();
 
-  // Initialize authentication on mount
-  useEffect(() => {
-    initializeAuth();
-  }, [initializeAuth]);
-
-  // Show loading spinner while checking authentication
-  if (isLoading) {
+  if (isInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <LoadingSpinner size="lg" className="mx-auto mb-4" />
-          <p className="text-gray-600">Loading...</p>
+          <p className="text-gray-600">{t('loading')}</p>
         </div>
       </div>
     );
   }
 
-  // Show login page if not authenticated
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        {fallback || (
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Please sign in to continue
-            </h1>
-            <p className="text-gray-600">
-              You need to be authenticated to access this page.
-            </p>
-          </div>
-        )}
-      </div>
-    );
+    return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
-  // Render protected content if authenticated
   return <>{children}</>;
 }

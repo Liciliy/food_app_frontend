@@ -45,7 +45,10 @@ interface VoiceUploadResponse {
     id: number;
     user: number;
     voice_input: number;
-    // Additional analysis fields...
+    model_name: string;
+    confidence_score: number | null;
+    status: string;
+    analysis_latency_ms: number | null;
   };
   meal: Meal;
 }

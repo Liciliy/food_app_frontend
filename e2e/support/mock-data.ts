@@ -17,6 +17,8 @@ export interface BackendUser {
   health_context: string | null;
   health_context_applied_at: string | null;
   health_context_structured: Record<string, unknown>;
+  health_context_parse_status: 'ok' | 'failed';
+  timezone: string;
   is_active: boolean;
   date_joined: string;
   last_login: string | null;
@@ -37,6 +39,8 @@ export interface BackendMeal {
 export interface MealSpec {
   description: string;
   consumedAt: Date;
+  /** When the backend created the meal; defaults to consumedAt. */
+  createdAt?: Date;
   mealType?: string;
   calories?: number;
   protein?: number;
@@ -111,6 +115,9 @@ export function buildUser(overrides: Partial<BackendUser> = {}): BackendUser {
     health_context: null,
     health_context_applied_at: null,
     health_context_structured: {},
+    health_context_parse_status: 'ok',
+    // What Chromium reports for the configured Europe/Kyiv zone, so no sync PATCH by default.
+    timezone: 'Europe/Kiev',
     is_active: true,
     date_joined: '2026-01-01T10:00:00Z',
     last_login: null,
@@ -126,6 +133,7 @@ const MOCK_ITEMS = [
 
 export function buildMeal(id: number, spec: MealSpec): BackendMeal {
   const stamp = spec.consumedAt.toISOString();
+  const createdStamp = (spec.createdAt ?? spec.consumedAt).toISOString();
   const calories = spec.calories ?? 420;
   return {
     id,
@@ -171,8 +179,8 @@ export function buildMeal(id: number, spec: MealSpec): BackendMeal {
       { id: id * 10, nutrient_code: 'iron', nutrient_name: 'Iron', amount: '3.200', unit: 'mg', food_item: null },
       { id: id * 10 + 1, nutrient_code: 'vitamin_c', nutrient_name: 'Vitamin C', amount: '9.000', unit: 'mg', food_item: null },
     ],
-    created_at: stamp,
-    updated_at: stamp,
+    created_at: createdStamp,
+    updated_at: createdStamp,
   };
 }
 
@@ -192,7 +200,7 @@ function sumCalories(meals: BackendMeal[]): number {
   return meals.reduce((sum, meal) => sum + Number(meal.total_calories), 0);
 }
 
-export function dailyStats(date: string, meals: BackendMeal[]): Record<string, unknown> {
+function mealBreakdown(meals: BackendMeal[]): Record<string, { count: number; calories: number; meals: BackendMeal[] }> {
   const breakdown: Record<string, { count: number; calories: number; meals: BackendMeal[] }> = {};
   for (const meal of meals) {
     const entry = breakdown[meal.meal_type] ?? { count: 0, calories: 0, meals: [] };
@@ -201,6 +209,11 @@ export function dailyStats(date: string, meals: BackendMeal[]): Record<string, u
     entry.meals.push(meal);
     breakdown[meal.meal_type] = entry;
   }
+  return breakdown;
+}
+
+export function dailyStats(date: string, meals: BackendMeal[]): Record<string, unknown> {
+  const breakdown = mealBreakdown(meals);
   return {
     date,
     total_calories: sumCalories(meals),
@@ -258,6 +271,7 @@ export function monthlyStats(month: string, meals: BackendMeal[]): Record<string
     average_daily_calories: total / daysInMonth,
     meal_count: meals.length,
     days_in_month: daysInMonth,
+    meal_breakdown: mealBreakdown(meals),
     nutrient_totals: nutrientTotals(meals),
   };
 }

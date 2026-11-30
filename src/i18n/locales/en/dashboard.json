@@ -10,7 +10,8 @@
     "mealsLogged": "{{count}} meals logged",
     "mealsLogged_one": "{{count}} meal logged",
     "perDay": "per day",
-    "totalMeals": "{{count}} total meals"
+    "totalMeals_one": "{{count}} total meal",
+    "totalMeals_other": "{{count}} total meals"
   },
   "charts": {
     "dailyNutrition": "Daily Nutrition",

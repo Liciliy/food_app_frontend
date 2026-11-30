@@ -16,7 +16,13 @@ export interface User {
   health_context?: string | null;
   health_context_applied_at?: string | null;
   health_context_structured?: HealthContextStructured | null;
+  /** `failed`: the text was saved but the AI summary was not refreshed. */
+  health_context_parse_status?: HealthContextParseStatus | null;
+  /** IANA zone name such as Europe/Kyiv; empty or missing when unset. */
+  timezone?: string | null;
 }
+
+export type HealthContextParseStatus = 'ok' | 'failed';
 
 /**
  * Authentication token response from login
@@ -24,6 +30,42 @@ export interface User {
 export interface AuthResponse {
   token: string; // Knox token
   user: User;
+}
+
+export type MfaMethodName = 'email' | 'app';
+
+/** Login answer for a user with MFA: no token yet, a code is needed. */
+export interface MfaChallengeResponse {
+  mfa_required: true;
+  ephemeral_token: string;
+  method: MfaMethodName;
+}
+
+export type LoginResponse = AuthResponse | MfaChallengeResponse;
+
+/** Second login step payload. */
+export interface MfaLoginCodeRequest {
+  ephemeral_token: string;
+  code: string;
+}
+
+export interface MfaActiveMethod {
+  name: MfaMethodName;
+  is_primary: boolean;
+}
+
+export interface MfaConfig {
+  methods: MfaMethodName[];
+  confirm_disable_with_code: boolean;
+  confirm_regeneration_with_code: boolean;
+  allow_backup_codes_regeneration: boolean;
+}
+
+export interface PasswordResetConfirmRequest {
+  uid: string;
+  token: string;
+  new_password1: string;
+  new_password2: string;
 }
 
 /**
@@ -141,7 +183,10 @@ export interface VoiceInput {
  * LLM analysis metadata
  */
 export interface LLMAnalysis {
-  analysis_model: string;
+  id?: number;
+  model_name: string;
+  confidence_score?: number | null;
+  status?: string;
   analysis_latency_ms: number;
 }
 
@@ -154,6 +199,7 @@ export interface Meal {
   voice_input?: number | VoiceInput | null;
   llm_analysis?: number | LLMAnalysis | null;
   consumed_at: string; // ISO date string
+  created_at?: string; // When the backend created the meal (ISO)
   user_timezone?: string | null; // User's timezone at meal logging (IANA format)
   consumed_at_raw?: string | null; // Raw time reference from speech
   meal_type: MealType | 'unknown';
@@ -230,6 +276,8 @@ export interface MonthlyStats {
   average_daily_calories: number;
   meal_count: number;
   days_in_month: number;
+  /** Per-meal-type totals, same shape as the daily stats field. */
+  meal_breakdown?: DailyStats['meal_breakdown'];
   nutrient_totals?: Record<string, NutrientTotal>;
 }
 
@@ -356,6 +404,15 @@ export interface DashboardOverview {
 export interface ApiError {
   detail?: string;
   message?: string;
+  /** HTTP status, or undefined when the request never got an answer. */
+  status?: number;
+  /**
+   * Backend `code` (for example `transcription_unavailable`) or a
+   * client-side code: `network_error`, `timeout`.
+   */
+  code?: string;
+  /** Seconds from the `Retry-After` header on 429, when sent. */
+  retryAfterSeconds?: number;
   errors?: Record<string, string[]>;
   non_field_errors?: string[];
 }
@@ -375,6 +432,7 @@ export interface ProfileUpdateRequest {
   last_name?: string;
   health_context?: string | null;
   health_context_applied_at?: string | null;
+  timezone?: string;
 }
 
 export interface HealthContextVoiceUploadResponse {

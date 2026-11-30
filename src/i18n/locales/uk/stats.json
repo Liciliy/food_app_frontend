@@ -12,7 +12,10 @@
     "daily": "Денний",
     "weekly": "Тижневий",
     "monthly": "Місячний",
-    "today": "Сьогодні"
+    "today": "Сьогодні",
+    "previous": "Попередній період",
+    "next": "Наступний період",
+    "weekLabel": "Тиждень {{week}}, {{range}}"
   },
   "summary": {
     "totalCalories": "Всього калорій",
@@ -53,7 +56,25 @@
     "goal": "Ціль",
     "ofGoal": "від цілі",
     "totalConsumed": "Всього спожито",
-    "dailyVariance": "Денне відхилення від цілі"
+    "dailyVariance": "Денне відхилення від цілі",
+    "targetLine": "Цільова лінія — 100%",
+    "avg": "Сер.",
+    "mealCount_one": "{{count}} страва",
+    "mealCount_few": "{{count}} страви",
+    "mealCount_many": "{{count}} страв",
+    "mealCount_other": "{{count}} страви",
+    "legendThreePlus": "3+ страви",
+    "legendTwo": "2 страви",
+    "legendZeroOne": "0–1 страва",
+    "weekdayAvg": "Сер. у будні",
+    "weekendAvg": "Сер. у вихідні",
+    "weekendWarning": "У вихідні ви зазвичай їсте більше",
+    "ofDailyTarget": "{{percent}}% від денної норми ({{target}} {{unit}})",
+    "bandUnder": "Нижче норми",
+    "bandOnTrack": "У межах норми",
+    "bandOver": "Вище норми",
+    "futureMonth": "Цей місяць ще не розпочався",
+    "meals": "Страви"
   },
   "history": {
     "title": "Історія страв",
@@ -90,7 +111,6 @@
       "month": "Довший огляд тенденцій за вибраний місяць."
     },
     "generatedTitle": "Згенеровані звіти",
-    "generatedCount": "{{count}} збережених звітів",
     "generatedEmpty": "Ще немає збережених згенерованих звітів.",
     "generatedFallbackTitle": "Харчовий звіт",
     "generatedUnknownPeriod": "Період недоступний",
@@ -134,6 +154,15 @@
       "loadCurrent": "Не вдалося завантажити поточний звіт.",
       "loadGenerated": "Не вдалося завантажити згенеровані звіти.",
       "loadDetail": "Не вдалося завантажити цей згенерований звіт."
-    }
+    },
+    "types": {
+      "daily": "щоденний",
+      "weekly": "щотижневий",
+      "monthly": "щомісячний"
+    },
+    "generatedCount_one": "{{count}} збережений звіт",
+    "generatedCount_few": "{{count}} збережені звіти",
+    "generatedCount_many": "{{count}} збережених звітів",
+    "generatedCount_other": "{{count}} збереженого звіту"
   }
 }

@@ -27,5 +27,24 @@
   "language": "Language",
   "selectLanguage": "Select language",
   "calories": "calories",
-  "calories_short": "cal"
+  "calories_short": "cal",
+  "gramsShort": "g",
+  "errorBoundary": {
+    "pageTitle": "Something went wrong",
+    "pageMessage": "The app hit an unexpected problem. Reloading the page usually fixes it.",
+    "reload": "Reload page",
+    "widgetMessage": "This section could not be displayed.",
+    "widgetRetry": "Try again"
+  },
+  "apiErrors": {
+    "transcription_unavailable": "We couldn't turn your recording into text. Your recording is kept, so you can try again.",
+    "analysis_invalid": "We couldn't analyse this, so no meal was saved. Your input is kept, so you can try again.",
+    "ai_service_unavailable": "The AI service is temporarily unavailable. Please try again later.",
+    "text_too_long": "That text is too long. Please keep it under {{max}} characters.",
+    "audio_too_large": "That recording is too large (the limit is 10 MB). Please record something shorter.",
+    "throttled": "Too many attempts. Please try again later.",
+    "throttledWait": "Too many attempts. Please try again in {{seconds}} seconds.",
+    "network_error": "We can't reach the server. Check your connection and try again.",
+    "timeout": "The request took too long. Please try again."
+  }
 }

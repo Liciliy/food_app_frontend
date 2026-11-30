@@ -6,6 +6,7 @@
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import './index.css';
 
 // Initialize i18n (must be imported before App)
@@ -21,7 +22,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
-      <App />
+      <ErrorBoundary variant="page">
+        <App />
+      </ErrorBoundary>
     </Suspense>
   </StrictMode>
 );

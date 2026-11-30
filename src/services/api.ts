@@ -49,7 +49,30 @@ export const apiClient = axios.create({
 /**
  * Storage key for authentication token
  */
-const TOKEN_STORAGE_KEY = 'food_app_auth_token';
+export const TOKEN_STORAGE_KEY = 'food_app_auth_token';
+
+/**
+ * Called when the API rejects the session (401). The auth store registers
+ * its `forceLogout` here, so this module never imports the stores.
+ */
+let unauthorizedHandler: (() => void) | null = null;
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler;
+};
+
+/**
+ * Calls made without a session: they never carry the token and a 401 from
+ * them does not end the session. `/auth/login/` also covers the MFA code
+ * step (`/auth/login/code/`).
+ */
+const SESSIONLESS_URL_PREFIXES = ['/auth/login/', '/auth/registration/', '/auth/password/reset/'];
+
+/** Client-side error codes, next to the backend `code` values. */
+export const CLIENT_ERROR_CODES = {
+  network: 'network_error',
+  timeout: 'timeout',
+} as const;
 
 /**
  * Get authentication token from localStorage
@@ -78,7 +101,9 @@ export const removeToken = (): void => {
 apiClient.interceptors.request.use(
   (config) => {
     const token = getStoredToken();
-    if (token) {
+    const url = config.url ?? '';
+    const isSessionless = SESSIONLESS_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+    if (token && !isSessionless) {
       config.headers.Authorization = `Token ${token}`;
     }
     return config;
@@ -94,10 +119,19 @@ apiClient.interceptors.response.use(
   (error: AxiosError) => {
     // Handle authentication errors globally
     if (error.response?.status === 401) {
-      // Token is invalid or expired
-      removeToken();
-      // Redirect to the login page
-      window.location.href = '/auth';
+      const url = error.config?.url ?? '';
+      const isSessionless = SESSIONLESS_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+      const sentAuthorization = error.config?.headers?.Authorization;
+      const currentToken = getStoredToken();
+      // A late 401 for an old token must not log out a newer session.
+      const isStale = typeof sentAuthorization === 'string'
+        && currentToken !== null
+        && sentAuthorization !== `Token ${currentToken}`;
+      if (!isSessionless && !isStale) {
+        removeToken();
+        // The store clears its state; AuthGuard then navigates to /auth.
+        unauthorizedHandler?.();
+      }
     }
 
     // Format error for consistent handling
@@ -105,6 +139,17 @@ apiClient.interceptors.response.use(
       detail: 'An unexpected error occurred',
       message: 'Please try again later',
     };
+
+    if (error.response === undefined) {
+      const isTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+      apiError.code = isTimeout ? CLIENT_ERROR_CODES.timeout : CLIENT_ERROR_CODES.network;
+    } else {
+      apiError.status = error.response.status;
+      const retryAfter = Number(error.response.headers?.['retry-after']);
+      if (Number.isFinite(retryAfter) && retryAfter > 0) {
+        apiError.retryAfterSeconds = retryAfter;
+      }
+    }
 
     if (error.response?.data) {
       const errorData = error.response.data as ApiError & Record<string, unknown>;
@@ -117,9 +162,14 @@ apiClient.interceptors.response.use(
       }
       apiError.errors = errorData.errors ?? (Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined);
       apiError.non_field_errors = errorData.non_field_errors;
+      if (typeof errorData.code === 'string') {
+        apiError.code = errorData.code;
+      }
       // Form-level errors (e.g. bad credentials) come in non_field_errors.
+      // django-trench answers `{ "error": "..." }` for enrolment problems.
+      const trenchError = typeof errorData.error === 'string' ? errorData.error : undefined;
       apiError.detail =
-        errorData.detail || errorData.message || errorData.non_field_errors?.[0] || apiError.detail;
+        errorData.detail || errorData.message || errorData.non_field_errors?.[0] || trenchError || apiError.detail;
     } else if (error.message) {
       apiError.detail = error.message;
     }

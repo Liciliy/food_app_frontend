@@ -14,6 +14,7 @@ import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
 import { VoiceRecorder } from '../components/meals/VoiceRecorder';
 import { DashboardStats } from '../components/meals/DashboardStats';
 import { RecentMeals } from '../components/meals/RecentMeals';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { DayTimeline } from '../components/meals/DayTimeline';
 import { DailyNutritionChart, WeeklyCalorieTrend, MacroDistributionChart } from '../components/charts';
 
@@ -23,20 +24,21 @@ import { DailyNutritionChart, WeeklyCalorieTrend, MacroDistributionChart } from 
  */
 export function DashboardPage() {
   const { t } = useTranslation(['dashboard', 'auth']);
-  const { user, logout, isLoading: authLoading } = useAuthStore();
+  const { user, logout, isLoggingOut } = useAuthStore();
   const { 
-    dailyStats, 
-    weeklyStats, 
+    todayStats,
+    thisWeekStats,
     isLoading: statsLoading,
-    fetchDailyStats,
-    fetchWeeklyStats,
+    fetchError,
+    fetchTodayStats,
+    fetchThisWeekStats,
   } = useMealStore();
 
   // Fetch stats on mount
   useEffect(() => {
-    fetchDailyStats();
-    fetchWeeklyStats();
-  }, [fetchDailyStats, fetchWeeklyStats]);
+    fetchTodayStats();
+    fetchThisWeekStats();
+  }, [fetchTodayStats, fetchThisWeekStats]);
 
   const handleLogout = async () => {
     try {
@@ -67,7 +69,7 @@ export function DashboardPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="px-2 sm:px-3"
+                  className="h-10 min-w-[2.5rem] px-2 sm:h-auto sm:min-w-0 sm:px-3"
                   aria-label={t('statistics')}
                 >
                   <BarChart3 className="w-4 h-4 sm:mr-2" />
@@ -78,7 +80,7 @@ export function DashboardPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="px-2 sm:px-3"
+                  className="h-10 min-w-[2.5rem] px-2 sm:h-auto sm:min-w-0 sm:px-3"
                   aria-label={t('profile')}
                 >
                   <Settings2 className="w-4 h-4 sm:mr-2" />
@@ -91,9 +93,9 @@ export function DashboardPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="px-2 sm:px-3"
+                className="h-10 min-w-[2.5rem] px-2 sm:h-auto sm:min-w-0 sm:px-3"
                 onClick={handleLogout}
-                isLoading={authLoading}
+                isLoading={isLoggingOut}
                 aria-label={t('auth:signOut')}
               >
                 <LogOut className="w-4 h-4 sm:mr-2" />
@@ -104,10 +106,19 @@ export function DashboardPage() {
         </div>
       </header>
 
+      {fetchError !== null && (
+        <div className="max-w-7xl mx-auto px-4 pt-4 sm:px-6 lg:px-8">
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {fetchError}
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
+      {/* Mobile order follows the DOM; desktop puts logging right under the stat cards. */}
       <main className="max-w-7xl mx-auto grid grid-cols-1 gap-6 px-4 py-4 sm:px-6 sm:py-6 lg:grid-cols-3 lg:px-8">
         {/* Voice Recorder */}
-        <section className="lg:col-start-2 lg:row-start-4">
+        <section className="lg:col-start-2 lg:row-start-2">
           <VoiceRecorder />
         </section>
 
@@ -116,36 +127,44 @@ export function DashboardPage() {
           <DashboardStats />
         </section>
 
+        {/* Day Timeline */}
+        <section className="lg:col-start-1 lg:row-start-2">
+          <ErrorBoundary>
+            <DayTimeline
+              meals={todayStats?.meals || []}
+              isLoading={statsLoading}
+            />
+          </ErrorBoundary>
+        </section>
+
         {/* Charts Section */}
-        <section className="lg:col-span-3 lg:row-start-2">
+        <section className="lg:col-span-3 lg:row-start-3">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Today's Nutrition Chart (Calories, Protein, Carbs, Fat) */}
-            <DailyNutritionChart stats={dailyStats} isLoading={statsLoading} />
+            <ErrorBoundary>
+              <DailyNutritionChart stats={todayStats} isLoading={statsLoading} />
+            </ErrorBoundary>
             
             {/* Macro Distribution Pie Chart */}
-            <MacroDistributionChart 
-              macros={dailyStats?.macros} 
-              isLoading={statsLoading} 
-              title="Today's Macro Distribution"
-            />
+            <ErrorBoundary>
+              <MacroDistributionChart
+                macros={todayStats?.macros}
+                isLoading={statsLoading}
+                title={t('charts.macroDistribution')}
+              />
+            </ErrorBoundary>
           </div>
         </section>
 
         {/* Weekly Trend */}
-        <section className="lg:col-span-3 lg:row-start-3">
-          <WeeklyCalorieTrend stats={weeklyStats} isLoading={statsLoading} />
-        </section>
-
-        {/* Day Timeline */}
-        <section className="lg:col-start-1 lg:row-start-4">
-          <DayTimeline 
-            meals={dailyStats?.meals || []} 
-            isLoading={statsLoading} 
-          />
+        <section className="lg:col-span-3 lg:row-start-4">
+          <ErrorBoundary>
+            <WeeklyCalorieTrend stats={thisWeekStats} isLoading={statsLoading} />
+          </ErrorBoundary>
         </section>
 
         {/* Recent Meals */}
-        <section className="lg:col-start-3 lg:row-start-4">
+        <section className="lg:col-start-3 lg:row-start-2">
           <RecentMeals limit={5} />
         </section>
       </main>

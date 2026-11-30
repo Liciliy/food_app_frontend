@@ -12,7 +12,10 @@
     "daily": "Daily",
     "weekly": "Weekly",
     "monthly": "Monthly",
-    "today": "Today"
+    "today": "Today",
+    "previous": "Previous period",
+    "next": "Next period",
+    "weekLabel": "Week {{week}}, {{range}}"
   },
   "summary": {
     "totalCalories": "Total Calories",
@@ -53,7 +56,23 @@
     "goal": "Goal",
     "ofGoal": "of goal",
     "totalConsumed": "Total Consumed",
-    "dailyVariance": "Daily variance from goal"
+    "dailyVariance": "Daily variance from goal",
+    "targetLine": "Target line at 100%",
+    "avg": "Avg",
+    "mealCount_one": "{{count}} meal",
+    "mealCount_other": "{{count}} meals",
+    "legendThreePlus": "3+ meals",
+    "legendTwo": "2 meals",
+    "legendZeroOne": "0-1 meals",
+    "weekdayAvg": "Weekday Avg",
+    "weekendAvg": "Weekend Avg",
+    "weekendWarning": "You tend to eat more on weekends",
+    "ofDailyTarget": "{{percent}}% of daily target ({{target}} {{unit}})",
+    "bandUnder": "Under target",
+    "bandOnTrack": "On track",
+    "bandOver": "Over target",
+    "futureMonth": "This month has not started yet",
+    "meals": "Meals"
   },
   "history": {
     "title": "Meal History",
@@ -90,7 +109,6 @@
       "month": "Longer trend review for the selected month."
     },
     "generatedTitle": "Generated Reports",
-    "generatedCount": "{{count}} saved reports",
     "generatedEmpty": "No saved generated reports yet.",
     "generatedFallbackTitle": "Nutrition report",
     "generatedUnknownPeriod": "Period unavailable",
@@ -134,6 +152,13 @@
       "loadCurrent": "Failed to load the current report.",
       "loadGenerated": "Failed to load generated reports.",
       "loadDetail": "Failed to load this generated report."
-    }
+    },
+    "types": {
+      "daily": "daily",
+      "weekly": "weekly",
+      "monthly": "monthly"
+    },
+    "generatedCount_one": "{{count}} saved report",
+    "generatedCount_other": "{{count}} saved reports"
   }
 }

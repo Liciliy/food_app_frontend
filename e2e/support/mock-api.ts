@@ -9,11 +9,18 @@
  * - seed state: api.addMeal(...), api.addReport(...), api.user = ...
  * - inject failures: api.failNext('POST', '/food/voice-inputs/text/', 500)
  * - delay responses: api.delayNext('POST', '/food/voice-inputs/upload/', 2000)
+ * - drop the connection: api.abortNext('POST', '/food/voice-inputs/text/')
  * - inspect traffic: api.requests (method, path, query, body)
  * Any endpoint without a handler fails the test (see fixtures.ts).
  */
 import type { BrowserContext, Request, Route } from '@playwright/test';
 import { MOCK_API_BASE_URL, SEED_PASSWORD } from './env';
+import {
+  MockSecurity,
+  type MfaMethodName,
+  type MfaMethodState,
+  type MfaPolicy,
+} from './mock-security';
 import {
   addDays,
   buildMeal,
@@ -31,11 +38,13 @@ import {
   type ReportSpec,
 } from './mock-data';
 
+export { MOCK_APP_CODE, MOCK_APP_SECRET, MOCK_EMAIL_CODE, MOCK_OTPAUTH_URI } from './mock-security';
+export type { MfaMethodName, MfaPolicy } from './mock-security';
+
 export const MOCK_TOKEN = 'mock-token';
 export const MOCK_TRANSCRIPTION = 'I had a bowl of oatmeal with banana and peanut butter.';
 export const MOCK_VERIFICATION_KEY = 'mock-verification-key';
-
-interface JsonResponse {
+export interface JsonResponse {
   status: number;
   body?: unknown;
 }
@@ -44,6 +53,8 @@ interface Override extends JsonResponse {
   method: string;
   path: string;
   delayMs: number;
+  /** Drop the connection instead of answering (a network failure). */
+  abort?: boolean;
 }
 
 export interface RecordedRequest {
@@ -51,15 +62,22 @@ export interface RecordedRequest {
   path: string;
   query: URLSearchParams;
   body: unknown;
+  /** The Authorization header the browser sent, or null. */
+  authorization: string | null;
 }
 
-interface Account {
+export interface Account {
   password: string;
   verified: boolean;
   user: BackendUser;
+  mfaMethods?: MfaMethodState[];
+  backupCodes?: string[];
 }
 
-type Handler = (request: RecordedRequest, match: RegExpMatchArray) => JsonResponse;
+/** Endpoints that work without a token (everything else answers 401). */
+const PUBLIC_PATHS = /^\/auth\/(login|login\/code|login\/code\/resend|registration|registration\/verify-email|registration\/resend-email|password\/reset|password\/reset\/confirm)\/$/;
+
+export type Handler = (request: RecordedRequest, match: RegExpMatchArray) => JsonResponse;
 
 export class MockApi {
   user: BackendUser = buildUser();
@@ -68,6 +86,17 @@ export class MockApi {
   readonly reports: ReportSpec[] = [];
   readonly requests: RecordedRequest[] = [];
   readonly unhandled: string[] = [];
+  /** Health-context parse result for the next profile update or voice upload. */
+  nextParseStatus: 'ok' | 'failed' = 'ok';
+  private readonly security = new MockSecurity({
+    accounts: this.accounts,
+    currentUser: () => this.user,
+    newId: () => this.nextId++,
+    loginResponse: (account) => this.loginResponse(account),
+    invalidateToken: () => {
+      this.tokenValid = false;
+    },
+  });
   private tokenValid = true;
   private nextId = 1000;
   private nowOffsetMs = 0;
@@ -80,7 +109,7 @@ export class MockApi {
       verified: true,
       user: this.user,
     });
-    this.handlers = this.buildHandlers();
+    this.handlers = [...this.buildHandlers(), ...this.security.handlers()];
   }
 
   async install(context: BrowserContext): Promise<void> {
@@ -127,6 +156,53 @@ export class MockApi {
     });
   }
 
+  /** Keep the account's user in step with profile updates. */
+  private syncAccountUser(): void {
+    const account = this.accounts.get(this.user.email);
+    if (account !== undefined) {
+      account.user = this.user;
+    }
+  }
+
+  private loginResponse(account: Account): JsonResponse {
+    this.user = account.user;
+    this.tokenValid = true;
+    return { status: 200, body: { token: MOCK_TOKEN, user: this.user, expiry: '2099-01-01T00:00:00Z' } };
+  }
+
+  /** Turn MFA on for an account (default: the seeded user) as if enrolled. */
+  enableMfa(methods: MfaMethodName[] = ['email'], email: string = this.user.email): string[] {
+    return this.security.enableMfa(methods, email);
+  }
+
+  /** Make every issued ephemeral login token invalid, like a 15 minute expiry. */
+  expireEphemeralTokens(): void {
+    this.security.expireEphemeralTokens();
+  }
+
+  activeMfaMethods(email: string = this.user.email): MfaMethodName[] {
+    return this.security.activeMfaMethods(email);
+  }
+
+  /** MFA codes the mock "emailed" (login, resend, enrolment, re-request). */
+  get emailedMfaCodes(): number {
+    return this.security.emailedMfaCodes;
+  }
+
+  /** What the mock "emailed" for the last password reset request. */
+  get lastResetLink(): { uid: string; token: string } | null {
+    return this.security.lastResetLink;
+  }
+
+  get resetEmailsSent(): number {
+    return this.security.resetEmailsSent;
+  }
+
+  /** The config flags the profile reads; tests may change them. */
+  get mfaPolicy(): MfaPolicy {
+    return this.security.mfaPolicy;
+  }
+
   /** Make the stored token invalid, like an expired Knox token. */
   expireToken(): void {
     this.tokenValid = false;
@@ -134,6 +210,11 @@ export class MockApi {
 
   failNext(method: string, path: string, status: number, body: unknown = { detail: 'Mock server error' }): void {
     this.overrides.push({ method, path, status, body, delayMs: 0 });
+  }
+
+  /** The next matching request fails like a lost connection (no response). */
+  abortNext(method: string, path: string): void {
+    this.overrides.push({ method, path, status: 0, delayMs: 0, abort: true });
   }
 
   delayNext(method: string, path: string, delayMs: number): void {
@@ -155,6 +236,11 @@ export class MockApi {
     const override = overrideIndex >= 0 ? this.overrides.splice(overrideIndex, 1)[0] : null;
     if (override !== null && override.delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, override.delayMs));
+    }
+
+    if (override?.abort === true) {
+      await route.abort('failed');
+      return;
     }
 
     let response: JsonResponse;
@@ -188,7 +274,13 @@ export class MockApi {
     } else if (contentType.includes('multipart/form-data')) {
       body = request.postData() ?? '';
     }
-    const recorded = { method: request.method(), path, query: url.searchParams, body };
+    const recorded = {
+      method: request.method(),
+      path,
+      query: url.searchParams,
+      body,
+      authorization: request.headers()['authorization'] ?? null,
+    };
     if (recorded.method !== 'OPTIONS') {
       this.requests.push(recorded);
     }
@@ -196,6 +288,11 @@ export class MockApi {
   }
 
   private dispatch(request: RecordedRequest): JsonResponse {
+    // Like the real backend, every endpoint except sign-in and registration
+    // needs a valid `Authorization: Token ...` header.
+    if (!PUBLIC_PATHS.test(request.path) && !this.isAuthorized(request)) {
+      return { status: 401, body: { detail: 'Invalid token.' } };
+    }
     for (const [method, pattern, handler] of this.handlers) {
       const match = request.path.match(pattern);
       if (method === request.method && match !== null) {
@@ -204,6 +301,10 @@ export class MockApi {
     }
     this.unhandled.push(`${request.method} ${request.path}`);
     return { status: 501, body: { detail: `No mock for ${request.method} ${request.path}` } };
+  }
+
+  private isAuthorized(request: RecordedRequest): boolean {
+    return this.tokenValid && request.authorization === `Token ${MOCK_TOKEN}`;
   }
 
   private requireAuth(): JsonResponse | null {
@@ -227,7 +328,15 @@ export class MockApi {
       status: 201,
       body: {
         voice_input_id: meal.id,
-        analysis: { id: meal.id, model_name: 'mock-model', prompt_tokens: 100, completion_tokens: 50 },
+        analysis: {
+          id: meal.id,
+          user: 1,
+          voice_input: meal.id,
+          model_name: 'mock-model',
+          confidence_score: 0.82,
+          status: 'success',
+          analysis_latency_ms: 1200,
+        },
         meal,
       },
     };
@@ -303,9 +412,11 @@ export class MockApi {
         if (!account.verified) {
           return { status: 400, body: { non_field_errors: ['E-mail is not verified.'] } };
         }
-        this.user = account.user;
-        this.tokenValid = true;
-        return { status: 200, body: { token: MOCK_TOKEN, user: this.user, expiry: '2099-01-01T00:00:00Z' } };
+        const challenge = this.security.challengeFor(email, account);
+        if (challenge !== null) {
+          return challenge;
+        }
+        return this.loginResponse(account);
       }],
       ['POST', /^\/auth\/logout\/$/, () => ({ status: 204 })],
       ['POST', /^\/auth\/registration\/$/, ({ body }) => {
@@ -334,22 +445,41 @@ export class MockApi {
       ['PATCH', /^\/auth\/profile\/update\/$/, ({ body }) => {
         const denied = this.requireAuth();
         if (denied !== null) return denied;
-        const update = body as Partial<BackendUser>;
+        // `email` is read-only on the real backend; unknown fields are ignored.
+        const update = { ...(body as Partial<BackendUser>) };
+        delete update.email;
+        if (typeof update.health_context === 'string' && update.health_context.length > 5000) {
+          return {
+            status: 400,
+            body: { health_context: ['Ensure this field has no more than 5000 characters.'] },
+          };
+        }
+        const hasText = typeof update.health_context === 'string' && update.health_context.length > 0;
+        const isParsed = hasText && this.nextParseStatus === 'ok';
         this.user = {
           ...this.user,
           ...update,
-          health_context_structured: update.health_context
+          health_context_structured: isParsed
             ? { profile_summary: 'Mock parsed health context.', dietary_patterns: ['vegetarian'], health_focus: ['iron_support'] }
             : this.user.health_context_structured,
+          health_context_parse_status: update.health_context === undefined
+            ? this.user.health_context_parse_status
+            : (hasText ? this.nextParseStatus : 'ok'),
         };
+        this.syncAccountUser();
         return { status: 200, body: this.user };
       }],
       ['POST', /^\/auth\/profile\/health-context\/voice\/$/, () => {
+        const isParsed = this.nextParseStatus === 'ok';
         this.user = {
           ...this.user,
           health_context: MOCK_TRANSCRIPTION,
-          health_context_structured: { profile_summary: 'Mock voice health context.', health_focus: ['heart_health'] },
+          health_context_structured: isParsed
+            ? { profile_summary: 'Mock voice health context.', health_focus: ['heart_health'] }
+            : this.user.health_context_structured,
+          health_context_parse_status: this.nextParseStatus,
         };
+        this.syncAccountUser();
         return { status: 200, body: { transcription: { text: MOCK_TRANSCRIPTION }, profile: this.user } };
       }],
 

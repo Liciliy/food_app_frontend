@@ -6,13 +6,14 @@
 import { create } from 'zustand';
 import { MealService } from '../services/mealService';
 import { logger } from '../utils/logger';
+import { getLocalDateString, getWeekString } from '../utils';
+import { apiErrorMessage } from '../utils/apiErrors';
 import type { 
   Meal, 
   DashboardOverview, 
   DailyStats,
   WeeklyStats,
   MonthlyStats,
-  ApiError 
 } from '../types';
 
 function getLocalClientTimestamp(): string {
@@ -35,15 +36,26 @@ interface MealState {
   meals: Meal[];
   currentMeal: Meal | null;
   dashboardData: DashboardOverview | null;
+  /** Dashboard "today" and "this week"; the statistics page never writes these. */
+  todayStats: DailyStats | null;
+  thisWeekStats: WeeklyStats | null;
+  /** Statistics page period browsing. */
   dailyStats: DailyStats | null;
   weeklyStats: WeeklyStats | null;
   monthlyStats: MonthlyStats | null;
-  
+
   // UI State
+  /** True while at least one (non-silent) fetch is in flight. */
   isLoading: boolean;
+  pendingFetches: number;
   isUploading: boolean;
   uploadProgress: number;
+  /** Upload and undo errors: shown in the voice recorder card. */
   error: string | null;
+  /** Data fetch errors: shown as an inline message on the page. */
+  fetchError: string | null;
+  /** Delete failure for one meal: shown next to the timeline. */
+  deleteError: { mealId: number; message: string } | null;
   successMessage: string | null;
 }
 
@@ -54,26 +66,30 @@ interface MealActions {
   // Voice recording & meal creation
   uploadVoiceRecording: (audioFile: File) => Promise<Meal | null>;
   submitTextMeal: (text: string, language?: string) => Promise<Meal | null>;
-  
+
   // Meal management
   revertMeal: (mealId: number) => Promise<boolean>;
   deleteMeal: (mealId: number) => Promise<boolean>;
-  
+
   // Meal fetching
   fetchMeals: (params?: { date?: string; date_from?: string; date_to?: string }) => Promise<void>;
   fetchMealById: (mealId: number) => Promise<void>;
-  
+
   // Dashboard & stats
   fetchDashboard: (silent?: boolean) => Promise<void>;
+  fetchTodayStats: () => Promise<void>;
+  fetchThisWeekStats: () => Promise<void>;
   fetchDailyStats: (date?: string) => Promise<void>;
   fetchWeeklyStats: (week?: string) => Promise<void>;
   fetchMonthlyStats: (month?: string) => Promise<void>;
   refreshDashboardData: () => Promise<void>;
-  
+
   // UI helpers
   clearError: () => void;
   clearSuccess: () => void;
   resetUploadState: () => void;
+  /** Restore the initial state and discard results of in-flight requests. */
+  reset: () => void;
 }
 
 /**
@@ -81,27 +97,121 @@ interface MealActions {
  */
 type MealStore = MealState & MealActions;
 
+const INITIAL_STATE: MealState = {
+  meals: [],
+  currentMeal: null,
+  dashboardData: null,
+  todayStats: null,
+  thisWeekStats: null,
+  dailyStats: null,
+  weeklyStats: null,
+  monthlyStats: null,
+  isLoading: false,
+  pendingFetches: 0,
+  isUploading: false,
+  uploadProgress: 0,
+  error: null,
+  fetchError: null,
+  deleteError: null,
+  successMessage: null,
+};
+
+type FetchSlot =
+  | 'meals'
+  | 'meal'
+  | 'dashboard'
+  | 'today'
+  | 'thisWeek'
+  | 'daily'
+  | 'weekly'
+  | 'monthly';
+
+/** Bumped by reset(); a request from an older session drops its result. */
+let sessionId = 0;
+
+/** Latest request number per slot; only the latest response is applied. */
+const latestRequest: Record<FetchSlot, number> = {
+  meals: 0,
+  meal: 0,
+  dashboard: 0,
+  today: 0,
+  thisWeek: 0,
+  daily: 0,
+  weekly: 0,
+  monthly: 0,
+};
+
+type SetState = (
+  partial: Partial<MealState> | ((state: MealStore) => Partial<MealState>),
+) => void;
+
+function errorDetail(error: unknown, fallback: string): string {
+  return apiErrorMessage(error, fallback);
+}
+
+function withoutMeal<T extends { meals?: Meal[] }>(stats: T | null, mealId: number): T | null {
+  return stats === null
+    ? null
+    : { ...stats, meals: stats.meals?.filter((meal) => meal.id !== mealId) ?? [] };
+}
+
+/**
+ * Run one fetch: tracks the in-flight count, ignores superseded responses
+ * for the same slot and responses that belong to a previous session.
+ */
+async function runFetch<T>(
+  slot: FetchSlot,
+  set: SetState,
+  load: () => Promise<T>,
+  apply: (value: T) => Partial<MealState>,
+  fallbackMessage: string,
+  silent: boolean,
+): Promise<void> {
+  const session = sessionId;
+  latestRequest[slot] += 1;
+  const requestId = latestRequest[slot];
+
+  if (!silent) {
+    set((state) => ({
+      pendingFetches: state.pendingFetches + 1,
+      isLoading: true,
+      fetchError: null,
+    }));
+  }
+
+  let update: Partial<MealState> = {};
+  try {
+    const value = await load();
+    if (session === sessionId && requestId === latestRequest[slot]) {
+      update = apply(value);
+    }
+  } catch (error) {
+    if (!silent && session === sessionId && requestId === latestRequest[slot]) {
+      update = { fetchError: errorDetail(error, fallbackMessage) };
+    }
+  }
+
+  if (session !== sessionId) {
+    return;
+  }
+  set((state) => {
+    const pendingFetches = silent ? state.pendingFetches : Math.max(0, state.pendingFetches - 1);
+    return { ...update, pendingFetches, isLoading: pendingFetches > 0 };
+  });
+}
+
 /**
  * Meal store implementation
  */
 export const useMealStore = create<MealStore>((set, get) => ({
   // ===== INITIAL STATE =====
-  meals: [],
-  currentMeal: null,
-  dashboardData: null,
-  dailyStats: null,
-  weeklyStats: null,
-  monthlyStats: null,
-  isLoading: false,
-  isUploading: false,
-  uploadProgress: 0,
-  error: null,
-  successMessage: null,
+  ...INITIAL_STATE,
 
   // ===== ACTIONS =====
 
   submitTextMeal: async (text, language) => {
     logger.state('mealStore', 'submitTextMeal:start', { textLength: text.length, language });
+    const session = sessionId;
 
     set({
       isUploading: true,
@@ -125,6 +235,9 @@ export const useMealStore = create<MealStore>((set, get) => ({
       logger.api('POST', '/food/voice-inputs/text/', payload);
       const meal = await MealService.submitTextMeal(payload);
       logger.apiResponse('POST', '/food/voice-inputs/text/', 201, meal);
+      if (session !== sessionId) {
+        return null;
+      }
 
       set({ uploadProgress: 100 });
 
@@ -151,14 +264,13 @@ export const useMealStore = create<MealStore>((set, get) => ({
       return meal;
     } catch (error) {
       logger.error('submitTextMeal failed:', error);
-      const apiError = error as ApiError;
-      const errorMessage = typeof apiError === 'object' && apiError?.detail
-        ? apiError.detail
-        : 'Failed to process meal text. Please try again.';
+      if (session !== sessionId) {
+        return null;
+      }
       set({
         isUploading: false,
         uploadProgress: 0,
-        error: errorMessage,
+        error: errorDetail(error, 'Failed to process meal text. Please try again.'),
       });
       return null;
     }
@@ -169,36 +281,40 @@ export const useMealStore = create<MealStore>((set, get) => ({
    */
   uploadVoiceRecording: async (audioFile: File) => {
     logger.state('mealStore', 'uploadVoiceRecording:start', { fileName: audioFile.name, size: audioFile.size });
-    
-    set({ 
-      isUploading: true, 
-      uploadProgress: 0, 
-      error: null, 
-      successMessage: null 
+    const session = sessionId;
+
+    set({
+      isUploading: true,
+      uploadProgress: 0,
+      error: null,
+      successMessage: null
     });
 
     try {
       // Simulate progress (actual progress tracking would require XHR)
       set({ uploadProgress: 30 });
-      
+
       logger.api('POST', '/food/voice-inputs/upload/', { fileName: audioFile.name });
       const meal = await MealService.uploadVoiceRecording(audioFile);
       logger.apiResponse('POST', '/food/voice-inputs/upload/', 200, meal);
       logger.debug('Meal object received:', meal);
-      
+      if (session !== sessionId) {
+        return null;
+      }
+
       set({ uploadProgress: 100 });
-      
+
       // Add new meal to the list
       const currentMeals = get().meals;
-      
+
       // Format success message - handle total_calories as string or number
       const calories = meal.total_calories != null ? Number(meal.total_calories) : null;
       const caloriesText = calories != null && !isNaN(calories)
         ? `${Math.round(calories)} calories recorded.`
         : 'Meal recorded.';
-      
+
       logger.state('mealStore', 'uploadVoiceRecording:success', { mealId: meal.id, calories: meal.total_calories });
-      
+
       set({
         meals: [meal, ...currentMeals],
         currentMeal: meal,
@@ -211,18 +327,17 @@ export const useMealStore = create<MealStore>((set, get) => ({
       get().refreshDashboardData().catch(() => {
         // Silently ignore dashboard refresh errors
       });
-      
+
       return meal;
     } catch (error) {
       logger.error('uploadVoiceRecording failed:', error);
-      const apiError = error as ApiError;
-      const errorMessage = typeof apiError === 'object' && apiError?.detail 
-        ? apiError.detail 
-        : 'Failed to process voice recording. Please try again.';
+      if (session !== sessionId) {
+        return null;
+      }
       set({
         isUploading: false,
         uploadProgress: 0,
-        error: errorMessage,
+        error: errorDetail(error, 'Failed to process voice recording. Please try again.'),
       });
       return null;
     }
@@ -233,49 +348,38 @@ export const useMealStore = create<MealStore>((set, get) => ({
    */
   revertMeal: async (mealId: number) => {
     logger.state('mealStore', 'revertMeal:start', { mealId });
-    
+    const session = sessionId;
+
     try {
       logger.api('POST', `/food/meals/${mealId}/revert/`, {});
       const response = await MealService.revertMeal(mealId);
       logger.apiResponse('POST', `/food/meals/${mealId}/revert/`, 200, response);
-      
-      // Remove the reverted meal from the list
-      const currentMeals = get().meals;
-      const updatedMeals = currentMeals.filter(meal => meal.id !== mealId);
-      
-      // Clear currentMeal if it was the reverted one
+      if (session !== sessionId) {
+        return false;
+      }
+
       const currentMeal = get().currentMeal;
-      const newCurrentMeal = currentMeal?.id === mealId ? null : currentMeal;
-      
-      // Also update dailyStats.meals to reflect the revert immediately
-      const currentDailyStats = get().dailyStats;
-      const updatedDailyStats = currentDailyStats ? {
-        ...currentDailyStats,
-        meals: currentDailyStats.meals?.filter(meal => meal.id !== mealId) || [],
-      } : null;
-      
       logger.state('mealStore', 'revertMeal:success', { mealId, foodItemsDeleted: response.food_items_deleted });
-      
-      set({
-        meals: updatedMeals,
-        currentMeal: newCurrentMeal,
-        dailyStats: updatedDailyStats,
+
+      set((state) => ({
+        meals: state.meals.filter((meal) => meal.id !== mealId),
+        currentMeal: currentMeal?.id === mealId ? null : currentMeal,
+        todayStats: withoutMeal(state.todayStats, mealId),
+        dailyStats: withoutMeal(state.dailyStats, mealId),
         successMessage: `Meal undone. ${response.food_items_deleted} food items removed.`,
-      });
-      
+      }));
+
       // Refresh dashboard views in the background to get updated totals.
       get().refreshDashboardData().catch(() => {
         // Silently ignore dashboard refresh errors
       });
-      
+
       return true;
     } catch (error) {
       logger.error('revertMeal failed:', error);
-      const apiError = error as ApiError;
-      const errorMessage = typeof apiError === 'object' && apiError?.detail 
-        ? apiError.detail 
-        : 'Failed to undo meal. The undo window may have expired.';
-      set({ error: errorMessage });
+      if (session === sessionId) {
+        set({ error: errorDetail(error, 'Failed to undo meal. The undo window may have expired.') });
+      }
       return false;
     }
   },
@@ -285,206 +389,120 @@ export const useMealStore = create<MealStore>((set, get) => ({
    */
   deleteMeal: async (mealId: number) => {
     logger.state('mealStore', 'deleteMeal:start', { mealId });
-    
+    const session = sessionId;
+    set({ deleteError: null });
+
     try {
       logger.api('DELETE', `/food/meals/${mealId}/delete/`, {});
       const response = await MealService.deleteMeal(mealId);
       logger.apiResponse('DELETE', `/food/meals/${mealId}/delete/`, 200, response);
-      
-      // Remove the deleted meal from the list
-      const currentMeals = get().meals;
-      const updatedMeals = currentMeals.filter(meal => meal.id !== mealId);
-      
-      // Clear currentMeal if it was the deleted one
+      if (session !== sessionId) {
+        return false;
+      }
+
       const currentMeal = get().currentMeal;
-      const newCurrentMeal = currentMeal?.id === mealId ? null : currentMeal;
-      
-      // Also update dailyStats.meals to reflect the deletion immediately
-      const currentDailyStats = get().dailyStats;
-      const updatedDailyStats = currentDailyStats ? {
-        ...currentDailyStats,
-        meals: currentDailyStats.meals?.filter(meal => meal.id !== mealId) || [],
-      } : null;
-      
       logger.state('mealStore', 'deleteMeal:success', { mealId, foodItemsDeleted: response.food_items_deleted });
-      
-      set({
-        meals: updatedMeals,
-        currentMeal: newCurrentMeal,
-        dailyStats: updatedDailyStats,
+
+      set((state) => ({
+        meals: state.meals.filter((meal) => meal.id !== mealId),
+        currentMeal: currentMeal?.id === mealId ? null : currentMeal,
+        todayStats: withoutMeal(state.todayStats, mealId),
+        dailyStats: withoutMeal(state.dailyStats, mealId),
         successMessage: `Meal deleted. ${response.food_items_deleted} food items removed.`,
-      });
-      
+      }));
+
       // Refresh dashboard views in the background to get updated totals.
       get().refreshDashboardData().catch(() => {
         // Silently ignore dashboard refresh errors
       });
-      
+
       return true;
     } catch (error) {
       logger.error('deleteMeal failed:', error);
-      const apiError = error as ApiError;
-      const errorMessage = typeof apiError === 'object' && apiError?.detail 
-        ? apiError.detail 
-        : 'Failed to delete meal. The delete window may have expired.';
-      set({ error: errorMessage });
+      if (session === sessionId) {
+        set({
+          deleteError: {
+            mealId,
+            message: errorDetail(error, 'Failed to delete meal. The delete window may have expired.'),
+          },
+        });
+      }
       return false;
     }
   },
 
+  fetchMeals: (params) => runFetch(
+    'meals', set, () => MealService.getMeals(params),
+    (meals) => ({ meals }), 'Failed to fetch meals.', false,
+  ),
+
+  fetchMealById: (mealId: number) => runFetch(
+    'meal', set, () => MealService.getMealById(mealId),
+    (currentMeal) => ({ currentMeal }), 'Failed to fetch meal details.', false,
+  ),
+
   /**
-   * Fetch meals with optional filtering
+   * @param silent - If true, don't update loading/error state (background refreshes)
    */
-  fetchMeals: async (params) => {
-    set({ isLoading: true, error: null });
+  fetchDashboard: (silent = false) => runFetch(
+    'dashboard', set, () => MealService.getDashboardOverview(),
+    (dashboardData) => ({ dashboardData }), 'Failed to fetch dashboard data.', silent,
+  ),
 
-    try {
-      const meals = await MealService.getMeals(params);
-      set({ meals, isLoading: false });
-    } catch (error) {
-      const apiError = error as ApiError;
-      set({
-        isLoading: false,
-        error: apiError.detail || 'Failed to fetch meals.',
-      });
-    }
-  },
+  // The dashboard asks for the browser's local date, not the server's UTC date.
+  fetchTodayStats: () => runFetch(
+    'today', set, () => MealService.getDailyStats(getLocalDateString()),
+    (todayStats) => ({ todayStats }), 'Failed to fetch daily statistics.', false,
+  ),
 
-  /**
-   * Fetch single meal by ID
-   */
-  fetchMealById: async (mealId: number) => {
-    set({ isLoading: true, error: null });
+  fetchThisWeekStats: () => runFetch(
+    'thisWeek', set, () => MealService.getWeeklyStats(getWeekString(new Date())),
+    (thisWeekStats) => ({ thisWeekStats }), 'Failed to fetch weekly statistics.', false,
+  ),
 
-    try {
-      const meal = await MealService.getMealById(mealId);
-      set({ currentMeal: meal, isLoading: false });
-    } catch (error) {
-      const apiError = error as ApiError;
-      set({
-        isLoading: false,
-        error: apiError.detail || 'Failed to fetch meal details.',
-      });
-    }
-  },
+  fetchDailyStats: (date?: string) => runFetch(
+    'daily', set, () => MealService.getDailyStats(date),
+    (dailyStats) => ({ dailyStats }), 'Failed to fetch daily statistics.', false,
+  ),
+
+  fetchWeeklyStats: (week?: string) => runFetch(
+    'weekly', set, () => MealService.getWeeklyStats(week),
+    (weeklyStats) => ({ weeklyStats }), 'Failed to fetch weekly statistics.', false,
+  ),
+
+  fetchMonthlyStats: (month?: string) => runFetch(
+    'monthly', set, () => MealService.getMonthlyStats(month),
+    (monthlyStats) => ({ monthlyStats }), 'Failed to fetch monthly statistics.', false,
+  ),
 
   /**
-   * Fetch dashboard overview
-   * @param silent - If true, don't update loading/error state (used for background refreshes)
-   */
-  fetchDashboard: async (silent = false) => {
-    if (!silent) {
-      set({ isLoading: true, error: null });
-    }
-
-    try {
-      const dashboardData = await MealService.getDashboardOverview();
-      set({ dashboardData, isLoading: false });
-    } catch (error) {
-      if (!silent) {
-        const apiError = error as ApiError;
-        set({
-          isLoading: false,
-          error: apiError.detail || 'Failed to fetch dashboard data.',
-        });
-      } else {
-        set({ isLoading: false });
-      }
-    }
-  },
-
-  /**
-   * Fetch daily statistics
-   */
-  fetchDailyStats: async (date?: string) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      const dailyStats = await MealService.getDailyStats(date);
-      set({ dailyStats, isLoading: false });
-    } catch (error) {
-      const apiError = error as ApiError;
-      set({
-        isLoading: false,
-        error: apiError.detail || 'Failed to fetch daily statistics.',
-      });
-    }
-  },
-
-  /**
-   * Fetch weekly statistics
-   */
-  fetchWeeklyStats: async (week?: string) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      const weeklyStats = await MealService.getWeeklyStats(week);
-      set({ weeklyStats, isLoading: false });
-    } catch (error) {
-      const apiError = error as ApiError;
-      set({
-        isLoading: false,
-        error: apiError.detail || 'Failed to fetch weekly statistics.',
-      });
-    }
-  },
-
-  /**
-   * Fetch monthly statistics
-   */
-  fetchMonthlyStats: async (month?: string) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      const monthlyStats = await MealService.getMonthlyStats(month);
-      set({ monthlyStats, isLoading: false });
-    } catch (error) {
-      const apiError = error as ApiError;
-      set({
-        isLoading: false,
-        error: apiError.detail || 'Failed to fetch monthly statistics.',
-      });
-    }
-  },
-
-  /**
-   * Refresh dashboard-related data without toggling the global loading state.
-   * This keeps the dashboard responsive after meal mutations while syncing all panels.
+   * Refresh the dashboard's own data without touching loading or error
+   * state. The statistics page's period data is not overwritten.
    */
   refreshDashboardData: async () => {
-    const [dashboardResult, dailyResult, weeklyResult, monthlyResult, mealsResult] = await Promise.allSettled([
-      MealService.getDashboardOverview(),
-      MealService.getDailyStats(),
-      MealService.getWeeklyStats(),
-      MealService.getMonthlyStats(),
-      MealService.getMeals(),
+    await Promise.all([
+      get().fetchDashboard(true),
+      runFetch('today', set, () => MealService.getDailyStats(getLocalDateString()),
+        (todayStats) => ({ todayStats }), '', true),
+      runFetch('thisWeek', set, () => MealService.getWeeklyStats(getWeekString(new Date())),
+        (thisWeekStats) => ({ thisWeekStats }), '', true),
+      runFetch('meals', set, () => MealService.getMeals(),
+        (meals) => ({ meals }), '', true),
     ]);
-
-    set((state) => ({
-      dashboardData: dashboardResult.status === 'fulfilled' ? dashboardResult.value : state.dashboardData,
-      dailyStats: dailyResult.status === 'fulfilled' ? dailyResult.value : state.dailyStats,
-      weeklyStats: weeklyResult.status === 'fulfilled' ? weeklyResult.value : state.weeklyStats,
-      monthlyStats: monthlyResult.status === 'fulfilled' ? monthlyResult.value : state.monthlyStats,
-      meals: mealsResult.status === 'fulfilled' ? mealsResult.value : state.meals,
-    }));
   },
 
-  /**
-   * Clear error message
-   */
   clearError: () => set({ error: null }),
 
-  /**
-   * Clear success message
-   */
   clearSuccess: () => set({ successMessage: null }),
 
-  /**
-   * Reset upload state
-   */
-  resetUploadState: () => set({ 
-    isUploading: false, 
+  resetUploadState: () => set({
+    isUploading: false,
     uploadProgress: 0,
     currentMeal: null,
   }),
+
+  reset: () => {
+    sessionId += 1;
+    set({ ...INITIAL_STATE });
+  },
 }));

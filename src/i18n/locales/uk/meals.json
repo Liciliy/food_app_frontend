@@ -21,7 +21,6 @@
     "recordingComplete": "Запис завершено",
     "maxDuration": "Максимум 5 хвилин",
     "success": "Страву успішно записано!",
-    "foodItemsDetected": "Виявлено {{count}} продуктів",
     "error": "Не вдалося обробити запис",
     "analyzing": "Аналізуємо вашу страву...",
     "retryAnalysis": "Спробувати знову",
@@ -35,6 +34,20 @@
       "quickTap": "Швидкий натиск",
       "quickTapDesc": "Натисніть для початку, натисніть знову або зачекайте 3с для зупинки",
       "example": "Приклад: \"Я з'їв два яйця з тостом та апельсиновий сік на сніданок\""
+    },
+    "startRecording": "Почати запис",
+    "stopRecording": "Зупинити запис",
+    "foodItemsDetected_one": "Виявлено {{count}} продукт",
+    "foodItemsDetected_few": "Виявлено {{count}} продукти",
+    "foodItemsDetected_many": "Виявлено {{count}} продуктів",
+    "foodItemsDetected_other": "Виявлено {{count}} продукти",
+    "errors": {
+      "notSupported": "Цей браузер не підтримує запис звуку. Скористайтеся актуальною версією Chrome, Edge, Firefox або Safari або введіть страву текстом.",
+      "permissionDenied": "Доступ до мікрофона заборонено. Дозвольте доступ до мікрофона та спробуйте ще раз.",
+      "noMicrophone": "Мікрофон не знайдено. Підключіть мікрофон і спробуйте ще раз.",
+      "microphoneFailed": "Не вдалося отримати доступ до мікрофона.",
+      "recordingFailed": "Сталася помилка запису. Спробуйте ще раз.",
+      "tooShort": "Запис занадто короткий. Утримуйте кнопку трохи довше та спробуйте ще раз."
     }
   },
   "mealCard": {
@@ -53,7 +66,10 @@
   "macros": {
     "protein": "Білки",
     "carbs": "Вуглеводи",
-    "fat": "Жири"
+    "fat": "Жири",
+    "proteinShort": "Б",
+    "carbsShort": "В",
+    "fatShort": "Ж"
   },
   "micronutrients": {
     "title": "Мікронутрієнти",
@@ -88,7 +104,14 @@
     "deleteMeal": "Видалити страву",
     "deleteConfirm": "Видалити цю страву?",
     "deleteWarning": "Цю дію неможливо скасувати.",
-    "deleting": "Видалення..."
+    "deleting": "Видалення...",
+    "now": "ЗАРАЗ",
+    "mealCount_one": "{{count}} страва",
+    "mealCount_few": "{{count}} страви",
+    "mealCount_many": "{{count}} страв",
+    "mealCount_other": "{{count}} страви",
+    "closeMeal": "Закрити подробиці страви",
+    "group": "Страви"
   },
   "delete": {
     "confirm": "Видалити цю страву?",

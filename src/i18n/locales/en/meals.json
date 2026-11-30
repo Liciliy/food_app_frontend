@@ -21,7 +21,6 @@
     "recordingComplete": "Recording complete",
     "maxDuration": "Max 5 minutes",
     "success": "Meal logged successfully!",
-    "foodItemsDetected": "{{count}} food items detected",
     "error": "Failed to process recording",
     "analyzing": "Analyzing your meal...",
     "retryAnalysis": "Retry Analysis",
@@ -35,6 +34,18 @@
       "quickTap": "Quick tap",
       "quickTapDesc": "Click to start, click again or pause for 3s to stop",
       "example": "Example: \"I had two eggs with toast and orange juice for breakfast\""
+    },
+    "startRecording": "Start recording",
+    "stopRecording": "Stop recording",
+    "foodItemsDetected_one": "{{count}} food item detected",
+    "foodItemsDetected_other": "{{count}} food items detected",
+    "errors": {
+      "notSupported": "This browser cannot record audio. Please use a current version of Chrome, Edge, Firefox or Safari, or type your meal instead.",
+      "permissionDenied": "Microphone access denied. Please allow microphone access and try again.",
+      "noMicrophone": "No microphone found. Please connect a microphone and try again.",
+      "microphoneFailed": "Failed to access microphone.",
+      "recordingFailed": "Recording error occurred. Please try again.",
+      "tooShort": "The recording was too short. Hold the button a little longer and try again."
     }
   },
   "mealCard": {
@@ -52,7 +63,10 @@
   "macros": {
     "protein": "Protein",
     "carbs": "Carbs",
-    "fat": "Fat"
+    "fat": "Fat",
+    "proteinShort": "P",
+    "carbsShort": "C",
+    "fatShort": "F"
   },
   "micronutrients": {
     "title": "Micronutrients",
@@ -86,7 +100,12 @@
     "deleteMeal": "Delete meal",
     "deleteConfirm": "Delete this meal?",
     "deleteWarning": "This action cannot be undone.",
-    "deleting": "Deleting..."
+    "deleting": "Deleting...",
+    "now": "NOW",
+    "mealCount_one": "{{count}} meal",
+    "mealCount_other": "{{count}} meals",
+    "closeMeal": "Close meal details",
+    "group": "Meals"
   },
   "delete": {
     "confirm": "Delete this meal?",

@@ -154,6 +154,12 @@ Fixtures and helpers (`support/fixtures.ts`):
 | `expireToken()` | make the stored session invalid (401) |
 | `failNext(method, path, status, body?)` | next matching request fails |
 | `delayNext(method, path, ms)` | next matching request is slow |
+| `abortNext(method, path)` | next matching request fails like a lost connection |
+| `enableMfa(['email' \| 'app'])` | turn on two-factor for the seeded user; returns the backup codes (codes the mock accepts: `MOCK_EMAIL_CODE`, `MOCK_APP_CODE`) |
+| `expireEphemeralTokens()` | make a pending MFA login challenge expire |
+| `mfaPolicy`, `emailedMfaCodes` | the config flags the profile reads; how many codes were "emailed" |
+| `lastResetLink` (`uid`, `token`), `resetEmailsSent` | what the mock "emailed" for a password reset |
+| `nextParseStatus` | `'ok'` or `'failed'` for the next health-context save or voice note |
 | `requests`, `requestsTo(method, path)` | inspect what the app sent |
 | `now()`, `meals`, `reports`, `user` | read or adjust state directly |
 
@@ -166,6 +172,8 @@ when the app starts calling a new endpoint, add a handler in
 
 ```ts
 import { expect, isRealMode, runReportScheduler, lastSunday, seedAccount, signInAs, test } from '../support/backend';
+// Also: seedAccount(label, timezone), emailedMfaCodes / waitForNewMfaCode (MFA code emails)
+// and latestResetLinkParts (password reset link) read the backend's captured emails.
 
 test('weekly report appears after the Sunday job @real', async ({ page, request }) => {
   const account = seedAccount('weekly');          // fresh user, ~5 weeks of meals

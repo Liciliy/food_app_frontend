@@ -1,4 +1,4 @@
-import { expect, test } from '../support/fixtures';
+import { expect, PINNED_WEDNESDAY, pinTime, test } from '../support/fixtures';
 
 test.describe('language', () => {
   test('switching to Ukrainian translates the UI and is remembered', async ({ page, signIn }) => {
@@ -21,6 +21,28 @@ test.describe('language', () => {
     await page.addInitScript(() => window.localStorage.setItem('i18nextLng', 'uk'));
     await page.goto('/auth');
     await expect(page.getByRole('heading', { name: 'З поверненням' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Зареєструватися', exact: true }).first().click();
+    await expect(page.getByText('Вимоги до пароля:')).toBeVisible();
+    await expect(page.getByText('Щонайменше 8 символів')).toBeVisible();
+  });
+
+  test('charts, timeline, and dates follow the Ukrainian language', async ({ page, api, signIn }) => {
+    await pinTime(page, api, PINNED_WEDNESDAY);
+    await page.addInitScript(() => window.localStorage.setItem('i18nextLng', 'uk'));
+    await signIn(page);
+
+    await expect(page.getByText('Цільова лінія — 100%')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Почати запис' })).toBeVisible();
+    await expect(page.getByText(/^\d{1,2}:00$/).first()).toBeVisible();
+    await expect(page.getByText(/^\d{1,2} (AM|PM)$/)).toHaveCount(0);
+    await expect(page.getByText('пн', { exact: true }).first()).toBeVisible();
+
+    await page.goto('/statistics');
+    await expect(page.getByRole('button', { name: 'Попередній період' })).toBeVisible();
+    await expect(page.getByText('Сер. у будні')).toBeVisible();
+    await expect(page.getByText(/жовт|лист|груд|січ/).first()).toBeVisible();
+    await expect(page.getByText(/Weekday Avg|meals$|\bMon\b/)).toHaveCount(0);
   });
 });
 

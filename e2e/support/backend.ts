@@ -40,10 +40,10 @@ export interface SeededAccount {
 }
 
 /** A fresh, verified user with ~5 weeks of meal history (no LLM calls). */
-export function seedAccount(label: string): SeededAccount {
+export function seedAccount(label: string, timezone: string = SEED_TIMEZONE): SeededAccount {
   const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
   const email = `${slug}-${Date.now()}@example.com`;
-  runManage(['seed_e2e_data', '--email', email, '--timezone', SEED_TIMEZONE]);
+  runManage(['seed_e2e_data', '--email', email, '--timezone', timezone]);
   return { email, password: SEED_PASSWORD };
 }
 
@@ -88,6 +88,41 @@ export function latestVerificationKey(email: string): string {
     }
   }
   throw new Error(`No verification email found for ${email} in ${emailDir}`);
+}
+
+/** Decoded text of every captured email addressed to `email`, oldest first. */
+export function emailsTo(email: string): string[] {
+  const emailDir = path.join(BACKEND_STATE_DIR, 'emails');
+  if (!fs.existsSync(emailDir)) return [];
+  return fs
+    .readdirSync(emailDir)
+    .map((name) => path.join(emailDir, name))
+    .sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs)
+    .map((file) => fs.readFileSync(file, 'utf-8').replace(/=\r?\n/g, '').replace(/=3D/g, '='))
+    .filter((content) => content.includes(email));
+}
+
+/** Six-digit MFA codes emailed to `email`, oldest first. */
+export function emailedMfaCodes(email: string): string[] {
+  return emailsTo(email).flatMap((content) => {
+    const match = content.match(/verification code is:\s*(\d{6})/);
+    return match === null ? [] : [match[1]];
+  });
+}
+
+/** Wait for an MFA code email beyond the `alreadySeen` ones; returns its code. */
+export async function waitForNewMfaCode(email: string, alreadySeen: number): Promise<string> {
+  await expect.poll(() => emailedMfaCodes(email).length, { timeout: 15_000 }).toBeGreaterThan(alreadySeen);
+  return emailedMfaCodes(email)[alreadySeen];
+}
+
+/** The `uid/token` part of the newest password reset link emailed to `email`. */
+export function latestResetLinkParts(email: string): { uid: string; token: string } {
+  for (const content of emailsTo(email).reverse()) {
+    const match = content.match(/reset-password\/([^/\s"'<>]+)\/([^\s"'<>/]+)/);
+    if (match !== null) return { uid: match[1], token: match[2] };
+  }
+  throw new Error(`No password reset email found for ${email}`);
 }
 
 /** Today's date in the seed timezone, as YYYY-MM-DD. */

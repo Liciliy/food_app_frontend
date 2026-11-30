@@ -11,7 +11,10 @@
     "mealsLogged_one": "{{count}} страва записана",
     "mealsLogged_few": "{{count}} страви записано",
     "perDay": "на день",
-    "totalMeals": "{{count}} страв всього"
+    "totalMeals_one": "{{count}} страва всього",
+    "totalMeals_few": "{{count}} страви всього",
+    "totalMeals_many": "{{count}} страв всього",
+    "totalMeals_other": "{{count}} страви всього"
   },
   "charts": {
     "dailyNutrition": "Денне харчування",
