@@ -13,10 +13,12 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
   Cell,
 } from 'recharts';
 import type { TooltipContentProps } from 'recharts';
 import type { DailyStats } from '../../types';
+import { formatDate } from '../../utils';
 
 interface DailyNutritionChartProps {
   stats: DailyStats | null;
@@ -47,6 +49,7 @@ const DAILY_TARGETS = {
  * Custom tooltip for the chart
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -59,7 +62,7 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
         {data.value.toFixed(1)} {data.unit}
       </p>
       <p className="text-xs text-gray-500">
-        {percentage}% of daily target ({data.target} {data.unit})
+        {t('charts.ofDailyTarget', { percent: percentage, target: data.target, unit: data.unit })}
       </p>
     </div>
   );
@@ -83,9 +86,9 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
     if (!stats) {
       return [
         { name: labels.calories, value: 0, target: DAILY_TARGETS.calories, unit: t('summary.kcal'), color: NUTRITION_COLORS.calories },
-        { name: labels.protein, value: 0, target: DAILY_TARGETS.protein, unit: 'g', color: NUTRITION_COLORS.protein },
-        { name: labels.carbs, value: 0, target: DAILY_TARGETS.carbs, unit: 'g', color: NUTRITION_COLORS.carbs },
-        { name: labels.fat, value: 0, target: DAILY_TARGETS.fat, unit: 'g', color: NUTRITION_COLORS.fat },
+        { name: labels.protein, value: 0, target: DAILY_TARGETS.protein, unit: t('common:gramsShort'), color: NUTRITION_COLORS.protein },
+        { name: labels.carbs, value: 0, target: DAILY_TARGETS.carbs, unit: t('common:gramsShort'), color: NUTRITION_COLORS.carbs },
+        { name: labels.fat, value: 0, target: DAILY_TARGETS.fat, unit: t('common:gramsShort'), color: NUTRITION_COLORS.fat },
       ];
     }
 
@@ -97,9 +100,9 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
 
     return [
       { name: labels.calories, value: calories, target: DAILY_TARGETS.calories, unit: t('summary.kcal'), color: NUTRITION_COLORS.calories },
-      { name: labels.protein, value: protein, target: DAILY_TARGETS.protein, unit: 'g', color: NUTRITION_COLORS.protein },
-      { name: labels.carbs, value: carbs, target: DAILY_TARGETS.carbs, unit: 'g', color: NUTRITION_COLORS.carbs },
-      { name: labels.fat, value: fat, target: DAILY_TARGETS.fat, unit: 'g', color: NUTRITION_COLORS.fat },
+      { name: labels.protein, value: protein, target: DAILY_TARGETS.protein, unit: t('common:gramsShort'), color: NUTRITION_COLORS.protein },
+      { name: labels.carbs, value: carbs, target: DAILY_TARGETS.carbs, unit: t('common:gramsShort'), color: NUTRITION_COLORS.carbs },
+      { name: labels.fat, value: fat, target: DAILY_TARGETS.fat, unit: t('common:gramsShort'), color: NUTRITION_COLORS.fat },
     ];
   }, [stats, t]);
 
@@ -107,7 +110,7 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
   const percentageData = useMemo(() => {
     return chartData.map(item => ({
       ...item,
-      percentage: Math.min((item.value / item.target) * 100, 150), // Cap at 150% for display
+      percentage: (item.value / item.target) * 100,
     }));
   }, [chartData]);
 
@@ -127,10 +130,10 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-900">{t('charts.todaysNutrition')}</h3>
         <span className="text-sm text-gray-500">
-          {stats?.date ? new Date(stats.date).toLocaleDateString('en-US', { 
-            weekday: 'short', 
-            month: 'short', 
-            day: 'numeric' 
+          {stats?.date ? formatDate(`${stats.date}T00:00:00`, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
           }) : t('period.today')}
         </span>
       </div>
@@ -163,7 +166,7 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
             <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
             <XAxis 
               type="number" 
-              domain={[0, 150]} 
+              domain={[0, (dataMax: number) => Math.max(120, Math.ceil((dataMax + 10) / 10) * 10)]}
               tickFormatter={(value) => `${value}%`}
               tick={{ fontSize: 12 }}
             />
@@ -174,6 +177,7 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
               width={60}
             />
             <Tooltip content={<CustomTooltip />} />
+            <ReferenceLine x={100} stroke="#6b7280" strokeDasharray="4 4" />
             <Bar 
               dataKey="percentage" 
               radius={[0, 4, 4, 0]}
@@ -189,7 +193,7 @@ export function DailyNutritionChart({ stats, isLoading }: DailyNutritionChartPro
 
       {/* Legend */}
       <div className="flex justify-center gap-4 mt-4 text-xs text-gray-500">
-        <span>Target line at 100%</span>
+        <span>{t('charts.targetLine')}</span>
       </div>
     </div>
   );

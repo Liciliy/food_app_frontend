@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import type { TooltipContentProps } from 'recharts';
 import type { WeeklyStats } from '../../types';
+import { formatWeekday, getLocale } from '../../utils';
 
 interface MealPatternChartProps {
   weeklyStats: WeeklyStats | null;
@@ -27,6 +28,7 @@ interface MealPatternChartProps {
  * Custom tooltip
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -35,10 +37,10 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
     <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
       <p className="font-semibold text-gray-900">{data.fullDay}</p>
       <p className="text-sm text-primary-600 font-bold">
-        {data.meals} meal{data.meals !== 1 ? 's' : ''}
+        {t('charts.mealCount', { count: data.meals })}
       </p>
       <p className="text-xs text-gray-500">
-        {data.calories.toLocaleString()} kcal
+        {data.calories.toLocaleString(getLocale())} {t('summary.kcal')}
       </p>
     </div>
   );
@@ -49,6 +51,7 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
  */
 export function MealPatternChart({ weeklyStats, isLoading }: MealPatternChartProps) {
   const { t } = useTranslation('stats');
+  const locale = getLocale();
   
   const chartData = useMemo(() => {
     if (!weeklyStats?.daily_breakdown) {
@@ -58,12 +61,12 @@ export function MealPatternChart({ weeklyStats, isLoading }: MealPatternChartPro
     return Object.entries(weeklyStats.daily_breakdown)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, data]) => ({
-        day: data.day_name?.substring(0, 3) || date.substring(8, 10),
-        fullDay: data.day_name || date,
+        day: formatWeekday(date, 'short', locale),
+        fullDay: formatWeekday(date, 'long', locale),
         meals: data.meal_count || 0,
         calories: Number(data.calories) || 0,
       }));
-  }, [weeklyStats]);
+  }, [weeklyStats, locale]);
 
   const maxMeals = useMemo(() => {
     return Math.max(...chartData.map(d => d.meals), 5);
@@ -126,15 +129,15 @@ export function MealPatternChart({ weeklyStats, isLoading }: MealPatternChartPro
       <div className="flex justify-center gap-4 mt-4 text-xs">
         <span className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-green-500" />
-          3+ meals
+          {t('charts.legendThreePlus')}
         </span>
         <span className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-yellow-500" />
-          2 meals
+          {t('charts.legendTwo')}
         </span>
         <span className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-red-500" />
-          0-1 meals
+          {t('charts.legendZeroOne')}
         </span>
       </div>
     </div>

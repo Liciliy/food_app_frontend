@@ -3,19 +3,23 @@
  * Comprehensive analytics for understanding eating patterns
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { 
   TrendingUp, 
   TrendingDown, 
   Minus,
   ChevronLeft, 
   ChevronRight,
+  ArrowLeft,
   Flame,
   Utensils,
   Target,
   BarChart3,
   CalendarDays,
+  CalendarCheck,
   FileText,
   BellRing,
   CheckCircle2,
@@ -26,6 +30,7 @@ import {
 import { useMealStore } from '../stores/mealStore';
 import { Button } from '../components/common/Button';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { MealService } from '../services/mealService';
 import { 
   DailyNutritionChart, 
@@ -37,7 +42,7 @@ import {
   WeekdayComparison,
 } from '../components/charts';
 import { MealHistoryList } from '../components/stats/MealHistoryList';
-import { formatDate } from '../utils';
+import { formatDate, formatGrams, formatIsoDate, formatPeriodKey, getLocale, getLocalDateString, getMonthString, getWeekString } from '../utils';
 import type {
   DailyStats,
   WeeklyStats,
@@ -53,27 +58,6 @@ type TimePeriod = 'day' | 'week' | 'month';
 type StatsView = 'analytics' | 'reports';
 
 /**
- * Get week string in YYYY-WNN format
- */
-function getWeekString(date: Date): string {
-  // ISO 8601 week (Monday start; week 1 contains Jan 4), as the backend uses.
-  const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const isoWeekday = target.getUTCDay() || 7;
-  target.setUTCDate(target.getUTCDate() + 4 - isoWeekday); // Thursday of this week
-  const isoYear = target.getUTCFullYear();
-  const yearStart = Date.UTC(isoYear, 0, 1);
-  const weekNumber = Math.ceil(((target.getTime() - yearStart) / 86400000 + 1) / 7);
-  return `${isoYear}-W${weekNumber.toString().padStart(2, '0')}`;
-}
-
-/**
- * Get month string in YYYY-MM format
- */
-function getMonthString(date: Date): string {
-  return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
-}
-
-/**
  * Statistics page component
  */
 export function StatisticsPage() {
@@ -83,6 +67,7 @@ export function StatisticsPage() {
     weeklyStats,
     monthlyStats,
     isLoading,
+    fetchError,
     fetchDailyStats,
     fetchWeeklyStats,
     fetchMonthlyStats,
@@ -103,14 +88,19 @@ export function StatisticsPage() {
   const [selectedGeneratedReportId, setSelectedGeneratedReportId] = useState<number | null>(null);
   const [generatedReportLoading, setGeneratedReportLoading] = useState(false);
   const [generatedReportError, setGeneratedReportError] = useState<string | null>(null);
+  const reportDetailRef = useRef<HTMLDivElement>(null);
+  const openReportRequestRef = useRef(0);
+  const openedReportId = selectedGeneratedReport?.id;
+
+  // When list and detail are stacked (phones/tablets), bring an opened report into view.
+  useEffect(() => {
+    if (openedReportId === undefined || window.matchMedia('(min-width: 1024px)').matches) return;
+    reportDetailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openedReportId]);
 
   // Calculate period strings
   const dateString = useMemo(() => {
-    // Local calendar date; toISOString() would give the UTC date.
-    const year = selectedDate.getFullYear();
-    const month = (selectedDate.getMonth() + 1).toString().padStart(2, '0');
-    const day = selectedDate.getDate().toString().padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return getLocalDateString(selectedDate);
   }, [selectedDate]);
 
   const weekString = useMemo(() => {
@@ -240,6 +230,8 @@ export function StatisticsPage() {
     } else if (period === 'week') {
       newDate.setDate(newDate.getDate() + (delta * 7));
     } else {
+      // Day 1 first: from the 31st, setMonth would skip a short month.
+      newDate.setDate(1);
       newDate.setMonth(newDate.getMonth() + delta);
     }
 
@@ -251,12 +243,17 @@ export function StatisticsPage() {
   };
 
   const openGeneratedReport = async (reportId: number, isUnread?: boolean) => {
+    openReportRequestRef.current += 1;
+    const requestNumber = openReportRequestRef.current;
     setGeneratedReportLoading(true);
     setGeneratedReportError(null);
     setSelectedGeneratedReportId(reportId);
 
     try {
       const detail = await MealService.getGeneratedReportDetail(reportId);
+      if (requestNumber !== openReportRequestRef.current) {
+        return;
+      }
       setSelectedGeneratedReport(detail);
 
       if (isUnread) {
@@ -264,32 +261,42 @@ export function StatisticsPage() {
         setGeneratedReports((current) => current.map((report) => (
           report.id === reportId ? { ...report, is_read: true } : report
         )));
-        setSelectedGeneratedReport((current) => current ? { ...current, is_read: true } : current);
+        setSelectedGeneratedReport((current) => (
+          current !== null && current.id === reportId ? { ...current, is_read: true } : current
+        ));
         setUnreadReportsCount((current) => Math.max(0, current - 1));
       }
     } catch (error) {
-      setGeneratedReportError((error as { detail?: string }).detail || t('reports.errors.loadDetail'));
+      if (requestNumber === openReportRequestRef.current) {
+        setGeneratedReportError((error as { detail?: string }).detail || t('reports.errors.loadDetail'));
+      }
     } finally {
-      setGeneratedReportLoading(false);
+      if (requestNumber === openReportRequestRef.current) {
+        setGeneratedReportLoading(false);
+      }
     }
   };
 
   // Period display text
+  const locale = getLocale();
   const periodDisplayText = useMemo(() => {
     if (period === 'day') {
-      return formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      return formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }, locale);
     } else if (period === 'week') {
       if (weeklyStats) {
-        return `${formatDate(weeklyStats.week_start, { month: 'short', day: 'numeric' })} - ${formatDate(weeklyStats.week_end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+        return `${formatDate(weeklyStats.week_start, { month: 'short', day: 'numeric' }, locale)} - ${formatDate(weeklyStats.week_end, { month: 'short', day: 'numeric', year: 'numeric' }, locale)}`;
       }
       return weekString;
     } else {
       if (monthlyStats) {
-        return `${monthlyStats.month_name} ${monthlyStats.year}`;
+        return formatDate(selectedDate, { month: 'long', year: 'numeric' }, locale);
       }
       return monthString;
     }
-  }, [period, selectedDate, weekString, monthString, weeklyStats, monthlyStats]);
+  }, [period, selectedDate, weekString, monthString, weeklyStats, monthlyStats, locale]);
+
+  // A chart that failed to render gets another try when the period changes.
+  const chartResetKey = `${period}-${selectedDate.getTime()}`;
 
   // Calculate summary stats
   const summaryStats = useMemo(() => {
@@ -329,35 +336,41 @@ export function StatisticsPage() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-2">
-              <BarChart3 className="w-6 h-6 text-primary-600" />
-              <h1 className="text-xl font-semibold text-gray-900">
+          <div className="flex justify-between items-center gap-3 h-16">
+            <div className="flex min-w-0 items-center gap-2">
+              <BarChart3 className="w-6 h-6 shrink-0 text-primary-600" />
+              <h1 className="truncate text-lg font-semibold text-gray-900 sm:text-xl">
                 {t('title')}
               </h1>
             </div>
             
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.history.back()}
+            <Link
+              to="/dashboard"
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:h-auto sm:py-2"
+              aria-label={t('backToDashboard')}
             >
-              {t('backToDashboard')}
-            </Button>
+              <ArrowLeft className="w-4 h-4 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only">{t('backToDashboard')}</span>
+            </Link>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {fetchError !== null && view === 'analytics' && (
+          <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {fetchError}
+          </div>
+        )}
         {/* Period Selector */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex bg-gray-100 rounded-lg p-1">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex w-full bg-gray-100 rounded-lg p-1 lg:w-auto">
               {(['analytics', 'reports'] as StatsView[]).map((entry) => (
                 <button
                   key={entry}
                   onClick={() => setView(entry)}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`min-h-[2.75rem] flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors lg:min-h-0 lg:flex-none ${
                     view === entry
                       ? 'bg-white text-primary-600 shadow-sm'
                       : 'text-gray-600 hover:text-gray-900'
@@ -374,12 +387,12 @@ export function StatisticsPage() {
             </div>
 
             {/* Period Tabs */}
-            <div className="flex bg-gray-100 rounded-lg p-1">
+            <div className="flex w-full bg-gray-100 rounded-lg p-1 lg:w-auto">
               {(['day', 'week', 'month'] as TimePeriod[]).map((p) => (
                 <button
                   key={p}
                   onClick={() => setPeriod(p)}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`min-h-[2.75rem] flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors lg:min-h-0 lg:flex-none ${
                     period === p
                       ? 'bg-white text-primary-600 shadow-sm'
                       : 'text-gray-600 hover:text-gray-900'
@@ -391,34 +404,36 @@ export function StatisticsPage() {
             </div>
 
             {/* Navigation */}
-            <div className="flex items-center space-x-2">
+            <div className="flex w-full items-center gap-1 lg:w-auto">
               <button
                 onClick={() => navigatePeriod('prev')}
-                className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                aria-label="Previous period"
+                className="flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg p-2 hover:bg-gray-100 transition-colors lg:min-h-0 lg:min-w-0"
+                aria-label={t('period.previous')}
               >
                 <ChevronLeft className="w-5 h-5 text-gray-600" />
               </button>
-              
-              <div className="min-w-[200px] text-center">
+
+              <div className="min-w-0 flex-1 text-center lg:w-52 lg:flex-none">
                 <span className="font-medium text-gray-900">{periodDisplayText}</span>
               </div>
-              
+
               <button
                 onClick={() => navigatePeriod('next')}
-                className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                aria-label="Next period"
+                className="flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg p-2 hover:bg-gray-100 transition-colors lg:min-h-0 lg:min-w-0"
+                aria-label={t('period.next')}
               >
                 <ChevronRight className="w-5 h-5 text-gray-600" />
               </button>
-              
+
               <Button
                 variant="outline"
                 size="sm"
                 onClick={goToToday}
-                className="ml-2"
+                className="ml-1 min-w-[2.75rem]"
+                aria-label={t('period.today')}
               >
-                {t('period.today')}
+                <CalendarCheck className="h-4 w-4 sm:hidden" />
+                <span className="hidden sm:inline">{t('period.today')}</span>
               </Button>
             </div>
           </div>
@@ -435,7 +450,7 @@ export function StatisticsPage() {
               <SummaryCard
                 icon={<Flame className="w-5 h-5" />}
                 label={t('summary.totalCalories')}
-                value={summaryStats?.totalCalories?.toLocaleString() || '0'}
+                value={summaryStats?.totalCalories?.toLocaleString(locale) || '0'}
                 unit={t('summary.kcal')}
                 color="red"
               />
@@ -451,8 +466,8 @@ export function StatisticsPage() {
                 label={period === 'day' ? t('summary.calPerMeal') : t('summary.dailyAverage')}
                 value={
                   period === 'day'
-                    ? Math.round(summaryStats?.avgCaloriesPerMeal || 0).toLocaleString()
-                    : Math.round(summaryStats?.avgCaloriesPerDay || summaryStats?.avgCaloriesPerMeal || 0).toLocaleString()
+                    ? Math.round(summaryStats?.avgCaloriesPerMeal || 0).toLocaleString(locale)
+                    : Math.round(summaryStats?.avgCaloriesPerDay || summaryStats?.avgCaloriesPerMeal || 0).toLocaleString(locale)
                 }
                 unit={t('summary.kcal')}
                 color="green"
@@ -473,33 +488,49 @@ export function StatisticsPage() {
             {/* Charts Section */}
             {period === 'day' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <DailyNutritionChart stats={dailyStats} />
-                <MacroDistributionChart 
-                  macros={dailyStats?.macros} 
-                  title="Today's Macros"
-                />
+                <ErrorBoundary resetKey={chartResetKey}>
+                  <DailyNutritionChart stats={dailyStats} />
+                </ErrorBoundary>
+                <ErrorBoundary resetKey={chartResetKey}>
+                  <MacroDistributionChart
+                    macros={dailyStats?.macros}
+                    title={t('charts.todaysMacros')}
+                  />
+                </ErrorBoundary>
               </div>
             )}
 
             {period === 'week' && (
               <>
                 <div className="mb-6">
-                  <WeeklyCalorieTrend stats={weeklyStats} />
+                  <ErrorBoundary resetKey={chartResetKey}>
+                    <WeeklyCalorieTrend stats={weeklyStats} />
+                  </ErrorBoundary>
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                  <MealPatternChart weeklyStats={weeklyStats} />
-                  <WeekdayComparison weeklyStats={weeklyStats} />
+                  <ErrorBoundary resetKey={chartResetKey}>
+                    <MealPatternChart weeklyStats={weeklyStats} />
+                  </ErrorBoundary>
+                  <ErrorBoundary resetKey={chartResetKey}>
+                    <WeekdayComparison weeklyStats={weeklyStats} />
+                  </ErrorBoundary>
                 </div>
               </>
             )}
 
             {period === 'month' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <CalorieGoalProgress 
-                  monthlyStats={monthlyStats}
-                  dailyGoal={2000}
-                />
-                <MealTypeBreakdown dailyStats={dailyStats} />
+                <ErrorBoundary resetKey={chartResetKey}>
+                  <CalorieGoalProgress
+                    monthlyStats={monthlyStats}
+                    dailyGoal={2000}
+                  />
+                </ErrorBoundary>
+                {monthlyStats?.meal_breakdown !== undefined && (
+                  <ErrorBoundary resetKey={chartResetKey}>
+                    <MealTypeBreakdown breakdown={monthlyStats.meal_breakdown} />
+                  </ErrorBoundary>
+                )}
               </div>
             )}
 
@@ -507,7 +538,7 @@ export function StatisticsPage() {
             {period === 'day' && dailyStats?.meals && (
               <MealHistoryList 
                 meals={dailyStats.meals} 
-                title={`Meals on ${formatDate(selectedDate, { month: 'short', day: 'numeric' })}`}
+                title={t('history.mealsOn', { date: formatDate(selectedDate, { month: 'short', day: 'numeric' }) })}
               />
             )}
 
@@ -527,7 +558,7 @@ export function StatisticsPage() {
               error={reportsError}
               period={period}
             />
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
               <GeneratedReportsList
                 reports={generatedReports}
                 count={generatedReportsCount}
@@ -536,11 +567,13 @@ export function StatisticsPage() {
                 onOpen={openGeneratedReport}
                 error={generatedReportError}
               />
-              <GeneratedReportDetailPanel
-                report={selectedGeneratedReport}
-                isLoading={generatedReportLoading}
-                error={generatedReportError}
-              />
+              <div ref={reportDetailRef} className="min-w-0 scroll-mt-20">
+                <GeneratedReportDetailPanel
+                  report={selectedGeneratedReport}
+                  isLoading={generatedReportLoading}
+                  error={generatedReportError}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -656,7 +689,7 @@ function GeneratedReportsList({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-gray-900">{report.title || t('reports.generatedFallbackTitle')}</p>
-                  <p className="mt-1 text-xs text-gray-500">{[report.report_type, report.period_label || report.period_key].filter(Boolean).join(' · ') || t('reports.generatedUnknownPeriod')}</p>
+                  <p className="mt-1 text-xs text-gray-500">{reportPeriodLabel(t, report) || t('reports.generatedUnknownPeriod')}</p>
                 </div>
                 {!report.is_read && (
                   <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
@@ -691,7 +724,11 @@ function GeneratedReportDetailPanel({
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">{t('reports.detailTitle')}</h2>
-          <p className="text-sm text-gray-500">{report?.title || t('reports.detailPlaceholder')}</p>
+          <p className="text-sm text-gray-500">
+            {report
+              ? report.title || reportPeriodLabel(t, report)
+              : t('reports.detailPlaceholder')}
+          </p>
         </div>
         {report?.is_read && <CheckCircle2 className="h-5 w-5 text-green-600" />}
       </div>
@@ -736,8 +773,8 @@ function ReportPlaceholderCard({ reportData }: { reportData: NutritionReportData
           {(reportData.period_start || reportData.period_end) && (
             <p className="mt-2 text-xs text-gray-500">
               {t('reports.placeholder.period', {
-                start: reportData.period_start || '-',
-                end: reportData.period_end || '-',
+                start: reportData.period_start ? formatIsoDate(reportData.period_start) : '-',
+                end: reportData.period_end ? formatIsoDate(reportData.period_end) : '-',
               })}
             </p>
           )}
@@ -905,9 +942,25 @@ function HealthContextCard({ reportData }: { reportData: NutritionReportData }) 
   );
 }
 
+function reportTypeLabel(t: TFunction, reportType?: string | null): string | undefined {
+  return reportType ? t(`reports.types.${reportType}`, { defaultValue: reportType }) : undefined;
+}
+
+function reportPeriodLabel(
+  t: TFunction,
+  report: { report_type?: string | null; period_key?: string | null; period_label?: string | null },
+): string {
+  const key = report.period_key ?? '';
+  const formatted = formatPeriodKey(key);
+  if (key !== '' && formatted !== key) {
+    return formatted;
+  }
+  return [reportTypeLabel(t, report.report_type), report.period_label || report.period_key].filter(Boolean).join(' · ');
+}
+
 function formatReportMacro(value?: number | null): string {
   if (value == null || Number.isNaN(value)) return '-';
-  return `${Number(value).toFixed(1)}g`;
+  return formatGrams(Number(value));
 }
 
 function formatNutrientAmount(amount: number, unit: string): string {
@@ -937,14 +990,14 @@ function SummaryCard({ icon, label, value, unit, color }: SummaryCardProps) {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
       <div className="flex items-center space-x-3">
-        <div className={`p-2 rounded-lg ${colorClasses[color]}`}>
+        <div className={`shrink-0 p-2 rounded-lg ${colorClasses[color]}`}>
           {icon}
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-gray-500">{label}</p>
-          <p className="text-xl font-bold text-gray-900">
-            {value}
-            <span className="text-sm font-normal text-gray-500 ml-1">{unit}</span>
+          <p className="flex flex-wrap items-baseline gap-x-1 break-words text-xl font-bold text-gray-900">
+            <span>{value}</span>
+            <span className="text-sm font-normal text-gray-500">{unit}</span>
           </p>
         </div>
       </div>

@@ -25,7 +25,7 @@ export function LanguageSwitcher({ variant = 'dropdown', className }: LanguageSw
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const currentLanguage = i18n.language as LanguageCode;
+  const currentLanguage = (i18n.resolvedLanguage ?? 'en') as LanguageCode;
   const currentLangData = languages[currentLanguage] || languages.en;
 
   // Close dropdown when clicking outside
@@ -55,12 +55,14 @@ export function LanguageSwitcher({ variant = 'dropdown', className }: LanguageSw
             key={langCode}
             onClick={() => changeLanguage(langCode)}
             className={cn(
-              'px-2 py-1 text-sm rounded-md transition-colors',
+              'h-11 min-w-[2.75rem] px-2 text-base rounded-md transition-colors sm:h-9 sm:min-w-[2.25rem]',
               currentLanguage === langCode
                 ? 'bg-primary-100 text-primary-700 font-medium'
                 : 'text-gray-600 hover:bg-gray-100'
             )}
             title={languages[langCode].nativeName}
+            aria-label={languages[langCode].nativeName}
+            aria-pressed={currentLanguage === langCode}
           >
             {languages[langCode].flag}
           </button>

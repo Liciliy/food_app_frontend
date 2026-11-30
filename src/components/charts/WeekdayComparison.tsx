@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import type { TooltipContentProps } from 'recharts';
 import type { WeeklyStats } from '../../types';
+import { formatWeekday, getLocale } from '../../utils';
 
 interface WeekdayComparisonProps {
   weeklyStats: WeeklyStats | null;
@@ -26,6 +27,7 @@ interface WeekdayComparisonProps {
  * Custom tooltip
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -34,7 +36,7 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
     <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
       <p className="font-semibold text-gray-900">{data.fullDay}</p>
       <p className="text-lg font-bold text-primary-600">
-        {data.calories.toLocaleString()} kcal
+        {data.calories.toLocaleString(getLocale())} {t('summary.kcal')}
       </p>
     </div>
   );
@@ -45,6 +47,7 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
  */
 export function WeekdayComparison({ weeklyStats, isLoading }: WeekdayComparisonProps) {
   const { t } = useTranslation('stats');
+  const locale = getLocale();
   
   const chartData = useMemo(() => {
     if (!weeklyStats?.daily_breakdown) {
@@ -54,11 +57,11 @@ export function WeekdayComparison({ weeklyStats, isLoading }: WeekdayComparisonP
     return Object.entries(weeklyStats.daily_breakdown)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, data]) => ({
-        day: data.day_name?.substring(0, 3) || date.substring(8, 10),
-        fullDay: data.day_name || date,
+        day: formatWeekday(date, 'short', locale),
+        fullDay: formatWeekday(date, 'long', locale),
         calories: Number(data.calories) || 0,
       }));
-  }, [weeklyStats]);
+  }, [weeklyStats, locale]);
 
   const avgCalories = useMemo(() => {
     if (!weeklyStats) return 0;
@@ -124,7 +127,7 @@ export function WeekdayComparison({ weeklyStats, isLoading }: WeekdayComparisonP
                 />
                 <Tooltip content={<CustomTooltip />} />
                 <Radar
-                  name="Calories"
+                  name={t('reports.summary.calories')}
                   dataKey="calories"
                   stroke="#3b82f6"
                   fill="#3b82f6"
@@ -138,24 +141,24 @@ export function WeekdayComparison({ weeklyStats, isLoading }: WeekdayComparisonP
           {/* Weekday vs Weekend Comparison */}
           <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-gray-100">
             <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Weekday Avg</p>
+              <p className="text-xs text-gray-500 mb-1">{t('charts.weekdayAvg')}</p>
               <p className="text-lg font-bold text-gray-900">
-                {Math.round(weekdayVsWeekend.weekday).toLocaleString()}
-                <span className="text-sm font-normal text-gray-500 ml-1">kcal</span>
+                {Math.round(weekdayVsWeekend.weekday).toLocaleString(getLocale())}
+                <span className="text-sm font-normal text-gray-500 ml-1">{t('summary.kcal')}</span>
               </p>
             </div>
             <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Weekend Avg</p>
+              <p className="text-xs text-gray-500 mb-1">{t('charts.weekendAvg')}</p>
               <p className="text-lg font-bold text-gray-900">
-                {Math.round(weekdayVsWeekend.weekend).toLocaleString()}
-                <span className="text-sm font-normal text-gray-500 ml-1">kcal</span>
+                {Math.round(weekdayVsWeekend.weekend).toLocaleString(getLocale())}
+                <span className="text-sm font-normal text-gray-500 ml-1">{t('summary.kcal')}</span>
               </p>
             </div>
           </div>
 
           {weekdayVsWeekend.weekend > weekdayVsWeekend.weekday * 1.1 && (
             <p className="text-xs text-center text-yellow-600 mt-2">
-              ⚠️ You tend to eat more on weekends
+              ⚠️ {t('charts.weekendWarning')}
             </p>
           )}
         </>

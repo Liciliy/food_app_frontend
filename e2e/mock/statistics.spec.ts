@@ -59,7 +59,7 @@ test.describe('statistics', () => {
   test('back button returns to the dashboard', async ({ page, signIn }) => {
     await signIn(page);
     await page.getByRole('link', { name: 'Statistics' }).click();
-    await page.getByRole('button', { name: 'Back to Dashboard' }).click();
+    await page.getByRole('link', { name: 'Back to Dashboard' }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 });

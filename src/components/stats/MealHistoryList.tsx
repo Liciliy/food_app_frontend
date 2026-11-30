@@ -138,9 +138,9 @@ function MealItem({ meal }: { meal: Meal }) {
                         {formatCalories(Number(item.calories_total) || 0)} {t('common:calories_short')}
                       </p>
                       <p className="text-xs text-gray-500">
-                        P: {formatMacros(Number(item.protein_grams) || 0)} |
-                        C: {formatMacros(Number(item.carbs_grams) || 0)} |
-                        F: {formatMacros(Number(item.fat_grams) || 0)}
+                        {t('meals:macros.proteinShort')}: {formatMacros(Number(item.protein_grams) || 0)} |
+                        {t('meals:macros.carbsShort')}: {formatMacros(Number(item.carbs_grams) || 0)} |
+                        {t('meals:macros.fatShort')}: {formatMacros(Number(item.fat_grams) || 0)}
                       </p>
                     </div>
                   </div>
@@ -215,7 +215,7 @@ export function MealHistoryList({ meals, title }: MealHistoryListProps) {
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-900">{displayTitle}</h3>
-        <span className="text-sm text-gray-500">{t('meals:mealCard.itemsCount', { count: meals.length })}</span>
+        <span className="text-sm text-gray-500">{t('stats:charts.mealCount', { count: meals.length })}</span>
       </div>
 
       {/* Summary Bar */}

@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import type { PieLabelRenderProps, TooltipContentProps } from 'recharts';
 import type { Macros } from '../../types';
+import { formatGrams } from '../../utils';
 
 interface MacroDistributionChartProps {
   macros: Macros | null | undefined;
@@ -60,6 +61,7 @@ function renderCustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent
  * Custom tooltip
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -67,8 +69,8 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
   return (
     <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
       <p className="font-semibold" style={{ color: data.color }}>{data.name}</p>
-      <p className="text-lg font-bold text-gray-900">{data.value.toFixed(1)}g</p>
-      <p className="text-xs text-gray-500">{data.calories.toFixed(0)} kcal</p>
+      <p className="text-lg font-bold text-gray-900">{formatGrams(data.value)}</p>
+      <p className="text-xs text-gray-500">{data.calories.toFixed(0)} {t('summary.kcal')}</p>
     </div>
   );
 }
@@ -170,10 +172,10 @@ export function MacroDistributionChart({ macros, isLoading, title }: MacroDistri
                   <span className="text-xs text-gray-600">{item.name}</span>
                 </div>
                 <p className="text-sm font-bold" style={{ color: item.color }}>
-                  {item.value.toFixed(0)}g
+                  {formatGrams(item.value, 0)}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {item.calories.toFixed(0)} kcal
+                  {item.calories.toFixed(0)} {t('summary.kcal')}
                 </p>
               </div>
             ))}

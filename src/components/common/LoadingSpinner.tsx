@@ -3,6 +3,7 @@
  * Animated loading indicator with configurable sizes
  */
 
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../utils';
 
 /**
@@ -25,6 +26,7 @@ interface LoadingSpinnerProps {
  * ```
  */
 export function LoadingSpinner({ size = 'md', className }: LoadingSpinnerProps) {
+  const { t } = useTranslation('common');
   const sizeClasses = {
     sm: 'w-4 h-4',
     md: 'w-6 h-6',
@@ -39,9 +41,9 @@ export function LoadingSpinner({ size = 'md', className }: LoadingSpinnerProps) 
         className
       )}
       role="status"
-      aria-label="Loading"
+      aria-label={t('loading')}
     >
-      <span className="sr-only">Loading...</span>
+      <span className="sr-only">{t('loading')}</span>
     </div>
   );
 }

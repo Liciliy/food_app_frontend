@@ -18,8 +18,12 @@ import {
 import type { TooltipContentProps } from 'recharts';
 import type { DailyStats } from '../../types';
 
+type MealBreakdown = DailyStats['meal_breakdown'];
+import { getLocale } from '../../utils';
+
 interface MealTypeBreakdownProps {
-  dailyStats: DailyStats | null;
+  /** Per-meal-type totals (daily or monthly stats `meal_breakdown`). */
+  breakdown: MealBreakdown | null | undefined;
   isLoading?: boolean;
 }
 
@@ -40,6 +44,7 @@ const MEAL_TYPE_CONFIG = {
  * Custom tooltip
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -50,10 +55,10 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
         {data.icon} {data.label}
       </p>
       <p className="text-lg font-bold" style={{ color: data.color }}>
-        {data.calories.toLocaleString()} kcal
+        {data.calories.toLocaleString(getLocale())} {t('summary.kcal')}
       </p>
       <p className="text-xs text-gray-500">
-        {data.count} meal{data.count !== 1 ? 's' : ''}
+        {t('charts.mealCount', { count: data.count })}
       </p>
     </div>
   );
@@ -62,11 +67,11 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
 /**
  * Meal type breakdown chart
  */
-export function MealTypeBreakdown({ dailyStats, isLoading }: MealTypeBreakdownProps) {
+export function MealTypeBreakdown({ breakdown: mealBreakdown, isLoading }: MealTypeBreakdownProps) {
   const { t } = useTranslation('stats');
   
   const chartData = useMemo(() => {
-    if (!dailyStats?.meal_breakdown) {
+    if (!mealBreakdown) {
       return Object.entries(MEAL_TYPE_CONFIG).map(([type, config]) => ({
         type,
         ...config,
@@ -77,7 +82,7 @@ export function MealTypeBreakdown({ dailyStats, isLoading }: MealTypeBreakdownPr
     }
 
     return Object.entries(MEAL_TYPE_CONFIG).map(([type, config]) => {
-      const breakdown = dailyStats.meal_breakdown[type as keyof typeof dailyStats.meal_breakdown];
+      const breakdown = mealBreakdown[type];
       return {
         type,
         ...config,
@@ -86,7 +91,7 @@ export function MealTypeBreakdown({ dailyStats, isLoading }: MealTypeBreakdownPr
         count: breakdown?.count || 0,
       };
     }).filter(item => item.calories > 0 || item.count > 0);
-  }, [dailyStats, t]);
+  }, [mealBreakdown, t]);
 
   const totalCalories = useMemo(() => {
     return chartData.reduce((sum, item) => sum + item.calories, 0);

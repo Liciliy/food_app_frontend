@@ -9,6 +9,7 @@ import type { Meal } from '../../types';
 import { formatTime, formatMealTime, formatCalories, formatMacros } from '../../utils';
 import { cn } from '../../utils';
 import { MicronutrientsSection } from './MicronutrientsSection';
+import { getMealTypeStyle } from './mealTypeStyle';
 
 interface MealCardProps {
   meal: Meal;
@@ -17,33 +18,12 @@ interface MealCardProps {
 }
 
 /**
- * Get meal type icon and color
- */
-function getMealTypeStyle(mealType: string): { bgColor: string; textColor: string; icon: string; translationKey: string } {
-  switch (mealType) {
-    case 'breakfast':
-      return { bgColor: 'bg-yellow-100', textColor: 'text-yellow-700', icon: '🌅', translationKey: 'mealTypes.breakfast' };
-    case 'lunch':
-      return { bgColor: 'bg-orange-100', textColor: 'text-orange-700', icon: '☀️', translationKey: 'mealTypes.lunch' };
-    case 'dinner':
-      return { bgColor: 'bg-purple-100', textColor: 'text-purple-700', icon: '🌙', translationKey: 'mealTypes.dinner' };
-    case 'snack':
-      return { bgColor: 'bg-green-100', textColor: 'text-green-700', icon: '🍎', translationKey: 'mealTypes.snack' };
-    case 'water':
-      return { bgColor: 'bg-cyan-100', textColor: 'text-cyan-700', icon: '💧', translationKey: 'mealTypes.water' };
-    case 'drinks':
-      return { bgColor: 'bg-sky-100', textColor: 'text-sky-700', icon: '🥤', translationKey: 'mealTypes.drinks' };
-    default:
-      return { bgColor: 'bg-gray-100', textColor: 'text-gray-700', icon: '🍽️', translationKey: 'mealTypes.unknown' };
-  }
-}
-
-/**
  * Meal card component
  * Shows meal summary with food items and macros
  */
 export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
-  const { t } = useTranslation('meals');
+  const { t, i18n } = useTranslation('meals');
+  const isUkrainian = i18n.resolvedLanguage === 'uk';
   const mealType = meal.meal_type || 'unknown';
   const mealStyle = getMealTypeStyle(mealType);
   const consumedTime = meal.consumed_at ? formatTime(meal.consumed_at) : '--:--';
@@ -106,7 +86,7 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
                 key={item.id}
                 className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded-full"
               >
-                {item.name_in_english}
+                {isUkrainian ? item.name || item.name_in_english : item.name_in_english || item.name}
                 <span className="ml-1 text-gray-500">
                   ({formatCalories(item.calories_total)})
                 </span>
@@ -123,11 +103,11 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
 
       {/* Macros - only show if macros data is available */}
       {meal.macros && (
-        <div className="flex items-center space-x-4 pt-2 border-t border-gray-100">
-          <div className="flex-1">
-            <div className="flex items-center justify-between text-xs">
+        <div className="flex items-start gap-3 pt-2 border-t border-gray-100">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col text-xs sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-2">
               <span className="text-gray-500">{t('macros.protein')}</span>
-              <span className="font-medium text-blue-600">
+              <span className="font-medium text-blue-600 whitespace-nowrap">
                 {formatMacros(meal.macros.protein ?? 0)}
               </span>
             </div>
@@ -139,10 +119,10 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
             </div>
           </div>
           
-          <div className="flex-1">
-            <div className="flex items-center justify-between text-xs">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col text-xs sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-2">
               <span className="text-gray-500">{t('macros.carbs')}</span>
-              <span className="font-medium text-yellow-600">
+              <span className="font-medium text-yellow-600 whitespace-nowrap">
                 {formatMacros(meal.macros.carbs ?? 0)}
               </span>
             </div>
@@ -154,10 +134,10 @@ export function MealCard({ meal, onClick, compact = false }: MealCardProps) {
             </div>
           </div>
           
-          <div className="flex-1">
-            <div className="flex items-center justify-between text-xs">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col text-xs sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-2">
               <span className="text-gray-500">{t('macros.fat')}</span>
-              <span className="font-medium text-red-600">
+              <span className="font-medium text-red-600 whitespace-nowrap">
                 {formatMacros(meal.macros.fat ?? 0)}
               </span>
             </div>

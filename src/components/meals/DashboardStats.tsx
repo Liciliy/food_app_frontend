@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Flame, Calendar, TrendingUp, UtensilsCrossed } from 'lucide-react';
 import { useMealStore } from '../../stores/mealStore';
-import { formatCalories } from '../../utils';
+import { formatCalories, formatIsoDate } from '../../utils';
 
 /**
  * Stat card component
@@ -36,14 +36,14 @@ function StatCard({ title, value, subtitle, icon, color }: StatCardProps) {
   };
 
   return (
-    <div className={`rounded-xl border p-4 ${colorClasses[color]}`}>
-      <div className="flex items-center justify-between">
-        <div>
+    <div className={`rounded-xl border p-3 sm:p-4 ${colorClasses[color]}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-sm font-medium opacity-80">{title}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
+          <p className="text-xl sm:text-2xl font-bold mt-1">{value}</p>
           <p className="text-xs opacity-70 mt-1">{subtitle}</p>
         </div>
-        <div className={`p-3 rounded-full ${iconBgClasses[color]}`}>
+        <div className={`hidden sm:block shrink-0 p-3 rounded-full ${iconBgClasses[color]}`}>
           {icon}
         </div>
       </div>
@@ -64,7 +64,7 @@ export function DashboardStats() {
 
   if (isLoading && !dashboardData) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[...Array(4)].map((_, i) => (
           <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 animate-pulse">
             <div className="h-4 bg-gray-200 rounded w-1/2 mb-2" />
@@ -85,7 +85,7 @@ export function DashboardStats() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <StatCard
         title={t('stats.todayCalories')}
         value={formatCalories(dashboardData.today.calories)}
@@ -97,7 +97,7 @@ export function DashboardStats() {
       <StatCard
         title={t('stats.todayMeals')}
         value={dashboardData.today.meal_count}
-        subtitle={dashboardData.today.date}
+        subtitle={formatIsoDate(dashboardData.today.date, { weekday: 'short', month: 'short', day: 'numeric' })}
         icon={<UtensilsCrossed className="w-6 h-6" />}
         color="blue"
       />

@@ -3,7 +3,7 @@
  * Reusable input field with validation states, labels, and icon support
  */
 
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../utils';
 
 /**
@@ -48,8 +48,11 @@ export function InputField({
   id,
   ...props
 }: InputFieldProps) {
-  const inputId = id || `input-${Math.random().toString(36).substr(2, 9)}`;
+  const generatedId = useId();
+  const inputId = id || generatedId;
   const hasError = Boolean(error);
+  const messageId = `${inputId}-message`;
+  const hasMessage = hasError || Boolean(helperText);
 
   return (
     <div className="w-full">
@@ -71,6 +74,8 @@ export function InputField({
         
         <input
           id={inputId}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasMessage ? messageId : undefined}
           className={cn(
             'w-full px-3 py-2 border rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-0',
             leftIcon && 'pl-10',
@@ -93,12 +98,12 @@ export function InputField({
       {(error || helperText) && (
         <div className="mt-1">
           {error && (
-            <p className="text-sm text-red-600" role="alert">
+            <p id={messageId} className="text-sm text-red-600" role="alert">
               {error}
             </p>
           )}
           {!error && helperText && (
-            <p className="text-sm text-gray-500">
+            <p id={messageId} className="text-sm text-gray-500">
               {helperText}
             </p>
           )}

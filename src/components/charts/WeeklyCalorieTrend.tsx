@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import type { TooltipContentProps } from 'recharts';
 import type { WeeklyStats } from '../../types';
+import { formatShortDate, formatWeekday, getLocale, getLocalDateString } from '../../utils';
 
 interface WeeklyCalorieTrendProps {
   stats: WeeklyStats | null;
@@ -27,6 +28,7 @@ interface WeeklyCalorieTrendProps {
  * Custom tooltip for the chart
  */
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  const { t } = useTranslation('stats');
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
@@ -37,10 +39,10 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
       <p className="text-sm text-gray-600">{data.fullDate}</p>
       <div className="mt-2">
         <p className="text-lg font-bold text-primary-600">
-          {data.calories.toLocaleString()} kcal
+          {data.calories === null ? '-' : `${data.calories.toLocaleString(getLocale())} ${t('summary.kcal')}`}
         </p>
         <p className="text-xs text-gray-500">
-          {data.mealCount} meal{data.mealCount !== 1 ? 's' : ''}
+          {t('charts.mealCount', { count: data.mealCount })}
         </p>
       </div>
     </div>
@@ -53,14 +55,14 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
  */
 export function WeeklyCalorieTrend({ stats, isLoading }: WeeklyCalorieTrendProps) {
   const { t } = useTranslation('stats');
+  const locale = getLocale();
   
   const chartData = useMemo(() => {
     if (!stats?.daily_breakdown) {
-      // Return empty week with day labels
-      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      return days.map((day) => ({
-        day,
-        dayName: day,
+      // Return empty week with day labels (2024-01-01 was a Monday)
+      return Array.from({ length: 7 }, (_, index) => ({
+        day: formatWeekday(`2024-01-0${index + 1}`, 'short', locale),
+        dayName: formatWeekday(`2024-01-0${index + 1}`, 'long', locale),
         fullDate: '',
         calories: 0,
         mealCount: 0,
@@ -69,20 +71,19 @@ export function WeeklyCalorieTrend({ stats, isLoading }: WeeklyCalorieTrendProps
 
     // Convert daily_breakdown object to array sorted by date
     const entries = Object.entries(stats.daily_breakdown);
+    const today = getLocalDateString();
     
     return entries
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, data]) => ({
-        day: data.day_name?.substring(0, 3) || date.substring(8, 10),
-        dayName: data.day_name || date,
-        fullDate: new Date(date).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-        }),
-        calories: Number(data.calories) || 0,
+        day: formatWeekday(date, 'short', locale),
+        dayName: formatWeekday(date, 'long', locale),
+        fullDate: formatShortDate(date, locale),
+        // null for days that have not happened yet, so the line stops at today
+        calories: date > today ? null : Number(data.calories) || 0,
         mealCount: data.meal_count || 0,
       }));
-  }, [stats]);
+  }, [stats, locale]);
 
   const averageCalories = useMemo(() => {
     if (!stats) return 0;
@@ -90,7 +91,7 @@ export function WeeklyCalorieTrend({ stats, isLoading }: WeeklyCalorieTrendProps
   }, [stats]);
 
   const maxCalories = useMemo(() => {
-    const max = Math.max(...chartData.map(d => d.calories), averageCalories);
+    const max = Math.max(...chartData.map(d => d.calories ?? 0), averageCalories);
     return Math.ceil(max / 500) * 500 + 500; // Round up to nearest 500 + buffer
   }, [chartData, averageCalories]);
 
@@ -106,35 +107,37 @@ export function WeeklyCalorieTrend({ stats, isLoading }: WeeklyCalorieTrendProps
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-4">
         <h3 className="text-lg font-semibold text-gray-900">{t('charts.weeklyTrend')}</h3>
         {stats && (
           <span className="text-sm text-gray-500">
-            {new Date(stats.week_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {formatShortDate(stats.week_start)}
             {' - '}
-            {new Date(stats.week_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {formatShortDate(stats.week_end)}
           </span>
         )}
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
         <div className="text-center p-2 bg-gray-50 rounded-lg">
           <p className="text-xs text-gray-500">{t('charts.total')}</p>
-          <p className="text-lg font-bold text-gray-900">
-            {stats ? Number(stats.total_calories).toLocaleString() : '0'} {t('summary.kcal')}
+          <p className="text-base sm:text-lg font-bold text-gray-900">
+            {stats ? Math.round(Number(stats.total_calories)).toLocaleString(getLocale()) : '0'}
+            <span className="ml-1 text-xs font-medium text-gray-500">{t('summary.kcal')}</span>
           </p>
         </div>
         <div className="text-center p-2 bg-primary-50 rounded-lg">
           <p className="text-xs text-gray-500">{t('charts.dailyAvg')}</p>
-          <p className="text-lg font-bold text-primary-600">
-            {averageCalories.toLocaleString()} {t('summary.kcal')}
+          <p className="text-base sm:text-lg font-bold text-primary-600">
+            {Math.round(averageCalories).toLocaleString(getLocale())}
+            <span className="ml-1 text-xs font-medium text-primary-500">{t('summary.kcal')}</span>
           </p>
         </div>
         <div className="text-center p-2 bg-gray-50 rounded-lg">
-          <p className="text-xs text-gray-500">{t('summary.meals')}</p>
-          <p className="text-lg font-bold text-gray-900">
+          <p className="text-xs text-gray-500">{t('charts.meals')}</p>
+          <p className="text-base sm:text-lg font-bold text-gray-900">
             {stats?.meal_count || 0}
           </p>
         </div>
@@ -166,8 +169,8 @@ export function WeeklyCalorieTrend({ stats, isLoading }: WeeklyCalorieTrendProps
               stroke="#9ca3af" 
               strokeDasharray="5 5"
               label={{ 
-                value: 'Avg', 
-                position: 'right', 
+                value: t('charts.avg'), 
+                position: 'insideTopRight', 
                 fill: '#9ca3af', 
                 fontSize: 10 
               }}

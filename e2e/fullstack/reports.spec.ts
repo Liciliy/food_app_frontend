@@ -43,7 +43,7 @@ test('the Sunday job creates daily and weekly reports that can be read @real', a
 
   const list = generatedList(page);
   await expect(list.getByText(/\d+ saved reports/)).toBeVisible();
-  const weekly = list.getByRole('button', { name: /weekly/ }).first();
+  const weekly = list.getByRole('button', { name: /Nutrition report Week \d+/ }).first();
   await expect(weekly).toContainText('Unread');
   await weekly.click();
 
@@ -56,7 +56,7 @@ test('the Sunday job creates daily and weekly reports that can be read @real', a
 
   await page.reload();
   await openReportsTab(page);
-  await expect(generatedList(page).getByRole('button', { name: /weekly/ }).first()).not.toContainText('Unread');
+  await expect(generatedList(page).getByRole('button', { name: /Nutrition report Week \d+/ }).first()).not.toContainText('Unread');
 });
 
 test('the month-end job creates a monthly report @real', async ({ page, request }) => {
@@ -67,7 +67,7 @@ test('the month-end job creates a monthly report @real', async ({ page, request 
 
   await signInAs(page, request, account, '/statistics');
   await openReportsTab(page);
-  const monthly = generatedList(page).getByRole('button', { name: /monthly/ }).first();
+  const monthly = generatedList(page).getByRole('button', { name: /Nutrition report [A-Z][a-z]+ \d{4}/ }).first();
   await monthly.click();
   await expect(detailPanel(page).getByRole('heading', { name: 'Narrative Summary' })).toBeVisible();
   await expect(detailPanel(page).getByText('Some days were not logged for this period. The report may be less accurate.')).toBeVisible();

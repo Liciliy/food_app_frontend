@@ -77,10 +77,10 @@ test.describe('nutrition reports', () => {
     await openReports(page);
 
     const list = page.locator('section', { has: page.getByRole('heading', { name: 'Generated Reports' }) });
-    await expect(list.getByText('1 saved reports')).toBeVisible();
+    await expect(list.getByText('1 saved report', { exact: true })).toBeVisible();
     const entry = list.getByRole('button', { name: /Fresh unread summary/ });
     await expect(entry).toContainText('Unread');
-    await expect(entry).toContainText(`weekly · ${currentWeek().key}`);
+    await expect(entry).toContainText(/Week \d+, \w+ \d+ - \w+ \d+/);
     await entry.click();
 
     const detail = page.locator('section', { has: page.getByRole('heading', { name: 'Generated Report Detail' }) });
