@@ -26,7 +26,10 @@ export function AudioVisualizer({ stream, isRecording, className = '' }: AudioVi
         animationRef.current = null;
       }
       if (audioContextRef.current) {
-        audioContextRef.current.close();
+        // The effect cleanup may have closed it already.
+        if (audioContextRef.current.state !== 'closed') {
+          audioContextRef.current.close();
+        }
         audioContextRef.current = null;
       }
       

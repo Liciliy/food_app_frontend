@@ -179,11 +179,13 @@ export function VoiceRecorder() {
     setIsReverting(true);
     const success = await revertMeal(mealId);
     setIsReverting(false);
-    
+
+    // The countdown timers are gone, so the button must go too. A failed
+    // undo reports its error in the alert above.
+    setShowRevertButton(false);
+    revertableMealIdRef.current = null;
     if (success) {
-      setShowRevertButton(false);
       setShowSuccess(false);
-      revertableMealIdRef.current = null;
     }
   };
 
@@ -213,8 +215,9 @@ export function VoiceRecorder() {
       pressTimerRef.current = null;
     }
 
-    // If we were in hold mode and recording, stop now
-    if (isPressHoldRef.current && recordingMode === 'hold') {
+    // If we were in hold mode, stop now. This also cancels a start that is
+    // still waiting for the microphone permission.
+    if (isPressHoldRef.current) {
       stopRecording();
       isPressHoldRef.current = false;
       return;
@@ -236,8 +239,8 @@ export function VoiceRecorder() {
       pressTimerRef.current = null;
     }
     
-    // If we were in hold mode and recording, stop now
-    if (isPressHoldRef.current && recordingMode === 'hold') {
+    // If we were in hold mode, stop now (also while the start is pending)
+    if (isPressHoldRef.current) {
       stopRecording();
       isPressHoldRef.current = false;
     }
@@ -263,15 +266,18 @@ export function VoiceRecorder() {
   };
 
   /**
-   * Handle button click for stopping in toggle mode
+   * Handle button click: stops a recording in either mode, and starts one
+   * when the click came from the keyboard or a screen reader.
    */
   const handleRecordButtonClick = (e: React.MouseEvent) => {
-    // Only handle click if already recording in toggle mode
-    // This prevents double-triggering with handlePressEnd
-    if (isRecording && recordingMode === 'toggle') {
+    if (isRecording) {
       e.preventDefault();
       e.stopPropagation();
       stopRecording();
+    } else if (e.detail === 0 && !audioBlob && !isUploading) {
+      // Pointer taps start from the pointer events (detail is 1 or more),
+      // so a click with detail 0 is Enter, Space, or assistive technology.
+      void startRecording('toggle');
     }
   };
 
@@ -351,7 +357,7 @@ export function VoiceRecorder() {
             type="button"
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors',
+              'min-h-[2.75rem] flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors sm:min-h-0',
               activeTab === tab
                 ? 'bg-white text-primary-600 shadow-sm'
                 : 'text-gray-600 hover:text-gray-900'
@@ -368,14 +374,14 @@ export function VoiceRecorder() {
 
       {/* Error Display */}
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}
 
       {/* Success Display */}
       {showSuccess && currentMeal && (
-        <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+        <div role="status" aria-live="polite" className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
           <div className="flex items-start space-x-3">
             <CheckCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
@@ -424,6 +430,7 @@ export function VoiceRecorder() {
             onPointerLeave={handlePointerLeave}
             onPointerCancel={handlePointerCancel}
             onClick={handleRecordButtonClick}
+            onContextMenu={(e) => e.preventDefault()}
             disabled={isUploading || !!audioBlob}
             className={cn(
               'absolute inset-0 m-auto w-20 h-20 rounded-full flex items-center justify-center transition-all duration-200',
@@ -433,9 +440,12 @@ export function VoiceRecorder() {
                 ? 'bg-gray-300 cursor-not-allowed'
                 : 'bg-primary-600 hover:bg-primary-700',
               'disabled:opacity-50 disabled:cursor-not-allowed',
-              'select-none' // Prevent text selection during press-and-hold
+              // Press-and-hold on a phone: no text selection, no scroll or zoom
+              // gesture, and no long-press menu taking over the touch.
+              'select-none touch-none [-webkit-touch-callout:none]'
             )}
-            aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+            aria-pressed={isRecording}
+            aria-label={isRecording ? t('voiceRecorder.stopRecording') : t('voiceRecorder.startRecording')}
           >
             {isRecording ? (
               <Square className="w-8 h-8 text-white" fill="white" />
@@ -474,7 +484,7 @@ export function VoiceRecorder() {
               className="shadow-sm border border-gray-200" 
             />
             {isUploading && (
-              <div className="mt-2 text-center">
+              <div className="mt-2 text-center" role="status" aria-live="polite">
                 <div className="flex items-center justify-center text-primary-600">
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                   <span className="text-sm font-medium">{t('voiceRecorder.analyzing')}</span>
@@ -569,7 +579,7 @@ export function VoiceRecorder() {
               rows={5}
               placeholder={t('voiceRecorder.textInput.placeholder')}
               disabled={isUploading || isRecording}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-base text-gray-900 sm:text-sm transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
             />
             <p className="mt-2 text-xs text-gray-500">
               {t('voiceRecorder.textInput.helper')}
